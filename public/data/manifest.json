@@ -1,0 +1,47 @@
+{
+  "id": "d7d97200-84e4-4d8b-9919-32c2400d1001",
+  "mode": "synthetic",
+  "version": "synthetic-1.0.0",
+  "checksum": "1c2be1ccac50f723fe4488cab4175069bc1e65dea1840e3f2a1e5ff3e9a02156",
+  "width": 32,
+  "height": 24,
+  "cellSizeM": 10,
+  "horizontalCrs": "LOCAL_DEMO_METRE",
+  "verticalDatum": "LOCAL_DEMO_ZERO",
+  "dataUrl": "/data/synthetic-1.0.0.json",
+  "license": "MIT",
+  "attribution": "TERRA synthetic dataset generator, seed 9041",
+  "baselineExpected": {
+    "inputHash": "3133cec712b7294a329f0c6434b0744f70e43241d55a83410bd75fe9832f7167",
+    "resultChecksum": "2e68a15d87dc47fd00cba46c6b378dc4a8385067e629b41b34104d87f47e95dd",
+    "metrics": {
+      "areaInundatedM2": 26400,
+      "areaValidM2": 67100,
+      "areaUnknownM2": 200,
+      "exposedBuildings": 14,
+      "exposedFacilities": 3,
+      "unknownAssets": 0,
+      "maxDepthMm": 1135,
+      "meanDepthMm": 464.3068181818182,
+      "inundatedCells": 264,
+      "totalBuildings": 40,
+      "totalFacilities": 6
+    }
+  },
+  "alternativeExpected": {
+    "resultChecksum": "46135d112031245f470240add9801385acc84e6348841a7462d71d4d7f6772b3",
+    "metrics": {
+      "areaInundatedM2": 19100,
+      "areaValidM2": 67100,
+      "areaUnknownM2": 200,
+      "exposedBuildings": 8,
+      "exposedFacilities": 2,
+      "unknownAssets": 0,
+      "maxDepthMm": 1135,
+      "meanDepthMm": 578.1361256544502,
+      "inundatedCells": 191,
+      "totalBuildings": 40,
+      "totalFacilities": 6
+    }
+  }
+}

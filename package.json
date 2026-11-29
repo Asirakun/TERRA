@@ -1,0 +1,44 @@
+{
+  "name": "terra-climate-digital-twin",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "dev": "next dev --hostname 127.0.0.1 --port 3000",
+    "prebuild": "tsx scripts/check-public-env.ts",
+    "build": "next build",
+    "start": "node scripts/serve.mjs --port 3000",
+    "preview": "node scripts/serve.mjs --port 3010",
+    "typecheck": "tsc --noEmit",
+    "test": "tsx --test tests/*.test.ts",
+    "test:e2e": "playwright test",
+    "dataset:validate": "tsx scripts/validate-dataset.ts",
+    "env:check": "tsx scripts/check-public-env.ts",
+    "cloud:seed": "tsx scripts/seed-cloud.ts",
+    "test:cloud": "tsx --env-file=.env.cloud.local scripts/check-cloud.ts",
+    "release:check": "node scripts/check-release.mjs",
+    "postbuild": "node scripts/complete-static-export.mjs",
+    "assets:prepare": "tsx scripts/blender/prepare-scene.ts"
+  },
+  "engines": { "node": ">=22.0.0 <23" },
+  "dependencies": {
+    "@fontsource-variable/plus-jakarta-sans": "^5.2.8",
+    "@supabase/supabase-js": "^2.80.0",
+    "idb-keyval": "^6.2.2",
+    "jspdf": "4.2.1",
+    "lucide-react": "^0.468.0",
+    "next": "^16.0.0",
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0",
+    "three": "^0.180.0",
+    "zod": "^4.1.0"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.56.0",
+    "@types/node": "^22.19.0",
+    "@types/react": "^19.2.0",
+    "@types/react-dom": "^19.2.0",
+    "@types/three": "^0.180.0",
+    "tsx": "^4.20.6",
+    "typescript": "^5.9.3"
+  }
+}

@@ -1,0 +1,17 @@
+node_modules/
+.next/
+out/
+.env*
+!.env.example
+*.tsbuildinfo
+playwright-report/
+test-results/
+.sites-local/
+.npm-cache/
+release/
+*.blend1
+*.log
+.openai/
+.netlify/
+supabase/.temp/
+supabase/.branches/

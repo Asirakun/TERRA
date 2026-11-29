@@ -1,0 +1,185 @@
+/* Shared minimum text sizes for task controls; secondary provenance stays 12px. */
+.app-shell .button,
+.app-shell .page-heading-actions>.button-primary,
+.app-shell .region-button,
+.app-shell .scenario-secondary-actions .button,
+.app-shell .builder-body>.button-row>.button,
+.app-shell .scenario-card-content>.button { font-size:14px; min-height:40px; }
+.app-shell .nav-link,
+.app-shell .parameter-label label,
+.app-shell .select-wrapper select,
+.app-shell .unit-input>input,
+.app-shell .form-field,
+.app-shell .form-field>input,
+.app-shell .form-field>select,
+.app-shell .form-field>textarea,
+.app-shell .input-with-unit>input,
+.app-shell .data-table td,
+.app-shell .data-table td>strong,
+.app-shell .filter-select>select,
+.app-shell .search-input>input,
+.app-shell .format-options strong,
+.app-shell .tool-picker strong,
+.app-shell .intervention-row strong,
+.app-shell .compare-selector select,
+.app-shell .quick-actions strong,
+.app-shell .metric-top>span:first-child { font-size:14px; }
+.app-shell .panel-heading h2,
+.app-shell .scenario-panel .panel-heading h2,
+.app-shell .sensitivity-panel .panel-heading h2,
+.app-shell .quick-actions .panel-heading h2,
+.app-shell .map-panel-heading h2 { font-size:16px; }
+.app-shell .page-description,
+.app-shell .workspace-intro>div>span { font-size:14px; }
+.app-shell .workspace-intro strong { font-size:14px; }
+.app-shell .page-heading .eyebrow,
+.app-shell .panel-heading p,
+.app-shell .map-panel-heading p,
+.app-shell .nav-label,
+.app-shell .field-label,
+.app-shell .count-pill,
+.app-shell .metric-tag,
+.app-shell .metric-note p,
+.app-shell .parameter-description,
+.app-shell .model-note p,
+.app-shell .model-note .inline-link,
+.app-shell .scenario-state,
+.app-shell .scenario-label-row .text-link,
+.app-shell .range-labels,
+.app-shell .last-run,
+.app-shell .active-intervention-summary,
+.app-shell .active-intervention-summary .text-link,
+.app-shell .quick-actions small,
+.app-shell .form-note,
+.app-shell .field-error,
+.app-shell .data-table th,
+.app-shell .data-table .status-pill,
+.app-shell .table-pagination,
+.app-shell .map-legend,
+.app-shell .map-legend>span,
+.app-shell .map-legend .text-link,
+.app-shell .format-options small,
+.app-shell .builder-body>.form-note,
+.app-shell .tool-picker small,
+.app-shell .builder-preset>button>span,
+.app-shell .builder-preset small,
+.app-shell .coordinate-entry summary,
+.app-shell .intervention-row p,
+.app-shell .model-notice strong,
+.app-shell .model-notice p,
+.app-shell .model-notice>a,
+.app-shell .global-search,
+.app-shell .toast { font-size:12px; }
+.app-shell .metric-value { font-size:34px; }
+.app-shell .metric-value>span { font-size:14px; }
+.app-shell .metric-top { align-items:flex-start; }
+.app-shell .metric-top>span:first-child { min-height:23px; line-height:1.5; }
+.app-shell .metric-note { flex-direction:column; align-items:flex-start; }
+.app-shell .metric-note p { white-space:normal; }
+.app-shell .panel-heading { gap:12px; }
+.app-shell .scenario-panel>.panel-heading { padding:20px 18px; }
+.app-shell .scenario-panel-body { padding:20px 18px 16px; }
+.app-shell .parameter { margin-bottom:24px; }
+.app-shell .parameter-label { gap:8px; }
+.app-shell .parameter-label label { gap:7px; }
+.app-shell .unit-input>input { width:40px; }
+.app-shell .unit-input>span { font-size:12px; }
+.app-shell .last-run { white-space:normal; text-align:center; line-height:1.7; }
+.app-shell .run-button { min-height:43px; }
+.app-shell .scenario-secondary-actions { gap:7px; }
+.app-shell .scenario-secondary-actions .button { padding:8px; gap:7px; }
+.app-shell .under-map-grid>.panel { min-height:275px; }
+.app-shell .quick-actions>a,.app-shell .quick-actions>button { padding:14px 2px; }
+.app-shell .quick-actions small { line-height:1.7; }
+.app-shell .sensitivity-chart>svg { height:165px; }
+.app-shell .sensitivity-chart svg text { font-size:12px; }
+.app-shell .chart-value>span,.app-shell .chart-value small { font-size:12px; }
+.app-shell .chart-value>strong { font-size:23px; }
+.app-shell .chart-value { top:10px; }
+.app-shell .sensitivity-chart { padding-top:56px; }
+.app-shell .map-legend>div>span { font-size:10px; }
+.app-shell .map-legend { padding:12px; }
+.app-shell .map-legend>span { display:none; }
+.app-shell .map-legend>div { flex:1; gap:9px; justify-content:space-between; }
+.app-shell .map-legend .text-link { font-size:10px; }
+.app-shell .map-legend .text-link>span { display:none; }
+.app-shell .model-notice { align-items:flex-start; gap:12px; margin-top:16px; padding-top:10px; }
+.app-shell .model-notice strong { display:block; font-size:13px; }
+.app-shell .model-notice p { line-height:1.9; margin-top:5px; }
+.app-shell .app-footer { font-size:11px; }
+.app-shell .data-table td { padding-top:15px; padding-bottom:15px; }
+.app-shell .data-table .status-pill { white-space:normal; }
+.app-shell .scenario-card-title h2 { font-size:18px; }
+.app-shell .scenario-card-content>p,.app-shell .scenario-card-params,.app-shell .scenario-card-bottom>small { font-size:12px; }
+.app-shell .scenario-card-result { font-size:14px; }
+.app-shell .scenario-card-result>strong { font-size:17px; }
+.app-shell .methodology-card p,
+.app-shell .methodology-hero>p,
+.app-shell .methodology-details details>p,
+.app-shell .source-card>p:not(.source-facts),
+.app-shell .source-facts,
+.app-shell .compact-prose p { font-size:16px; }
+.app-shell .methodology-details summary { font-size:14px; }
+.app-shell .report-format-card h2 { font-size:18px; }
+.app-shell .report-format-card p { font-size:14px; }
+.app-shell .profile-storage p,.app-shell .guide-steps p,.app-shell .info-callout p { font-size:14px; }
+.app-shell .empty-state p { font-size:14px; }
+.app-shell .compare-metric>div:first-child { font-size:14px; }
+.app-shell .delta-pill,.app-shell .delta-pill>strong { font-size:12px; }
+.app-shell .compare-map-heading>strong { font-size:14px; }
+.app-shell .compare-map-heading>span:last-child { font-size:12px; }
+@media(max-width:1280px) and (min-width:661px){
+  .app-shell .workspace-grid{grid-template-columns:minmax(0,1fr) 290px;}
+  .app-shell .page-heading-actions>.button-primary,.app-shell .region-button{font-size:12px;}
+  .app-shell .metrics-grid:not(.metrics-compact){grid-template-columns:repeat(2,minmax(0,1fr));}
+  .app-shell .metric-note{flex-direction:row;gap:10px;align-items:center;}
+  .app-shell .map-panel-heading{flex-wrap:wrap;}
+}
+@media(max-width:1000px) and (min-width:661px){
+  .app-shell .workspace-grid{grid-template-columns:1fr;}
+  .app-shell .workspace-map-column{display:contents;}
+  .app-shell .workspace-grid>.scenario-panel{order:1;}
+  .app-shell .workspace-map-column>.under-map-grid{order:2;}
+  .app-shell .scenario-panel-body{display:grid;grid-template-columns:1fr 1fr;gap:12px 22px;}
+  .app-shell .scenario-panel-body>.field-label,.app-shell .scenario-panel-body>.select-wrapper,.app-shell .scenario-panel-body>.scenario-label-row,.app-shell .scenario-panel-body>.parameter-divider{grid-column:1/-1;}
+  .app-shell .scenario-panel-body>.field-label{margin:0;}
+  .app-shell .scenario-panel-body>.parameter-divider{margin:2px 0;}
+  .app-shell .scenario-panel-body>.last-run{grid-column:1/-1;}
+  .app-shell .under-map-grid{grid-template-columns:1fr 1fr;}
+  .app-shell .map-surface{height:430px;}
+}
+@media(max-width:660px){
+  .app-shell .page-heading h1{font-size:26px;}
+  .app-shell .page-heading .eyebrow{font-size:11px;}
+  .app-shell .metrics-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:11px;}
+  .app-shell .metric-top>span:first-child{font-size:12px;min-height:36px;line-height:1.5;}
+  .app-shell .metric-icon{width:24px;height:24px;}
+  .app-shell .metric-icon>svg{width:14px;}
+  .app-shell .metric-value{font-size:30px;}
+  .app-shell .metric-tag,.app-shell .metric-note p{font-size:11px;}
+  .app-shell .page-heading-actions>.button-primary,.app-shell .region-button{font-size:12px;}
+  .app-shell .map-panel-heading h2{font-size:13px;}
+  .app-shell .map-panel-heading p{font-size:10px;}
+  .app-shell .map-legend>div>span{font-size:9px;}
+  .app-shell .map-legend>div{gap:7px;}
+  .app-shell .map-legend .text-link{margin-left:3px;}
+  .app-shell .map-legend .text-link>svg{width:12px;}
+  .app-shell .map-panel-heading{flex-wrap:wrap;}
+  .app-shell .map-heading-actions{margin-left:auto;}
+  .app-shell .workspace-grid{grid-template-columns:1fr;}
+  .app-shell .sidebar-guide p{font-size:12px;}
+  .app-shell .data-table td,.app-shell .data-table td>strong{font-size:12px;}
+  .app-shell .data-table .status-pill{font-size:11px;}
+  .app-shell .filter-select>select{font-size:12px;}
+  .app-shell .model-notice strong,.app-shell .model-notice p{font-size:12px;}
+  .app-shell .app-footer{font-size:10px;}
+  .app-shell .scenario-secondary-actions .button{min-height:40px;}
+  .app-shell .report-format-card h2{font-size:16px;}
+  .app-shell .report-format-card p{font-size:13px;}
+  .app-shell .methodology-card p,.app-shell .methodology-hero>p,.app-shell .methodology-details details>p,.app-shell .source-card>p:not(.source-facts),.app-shell .source-facts,.app-shell .compact-prose p{font-size:14px;}
+  .app-shell .compare-metric>div:first-child{font-size:13px;}
+  .app-shell .delta-pill,.app-shell .delta-pill>strong{font-size:11px;}
+}
+@media(max-height:850px) and (min-width:801px){.app-shell .sidebar-guide{display:none;}}
+/* Headings receive focus after navigation for screen readers. */
+.page-heading h1[tabindex="-1"]:focus { outline: none; }

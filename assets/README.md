@@ -1,0 +1,50 @@
+# Pipeline aset TERRA
+
+Generator ini benar-benar dijalankan menggunakan **Blender 5.3.0** (`D:\blender.exe`, build `02f0899d78e3`). Semua model dibuat dari geometri prosedural asli; gambar referensi pengguna menjadi acuan gaya, bukan tekstur yang ditempel pada model.
+
+## Membuka dan menghasilkan ulang
+
+Dari direktori `terra` pada PowerShell:
+
+```powershell
+npm run assets:prepare
+& 'D:\blender.exe' --background --factory-startup --python-exit-code 1 --python scripts/blender/generate_terra.py
+```
+
+Untuk mengekspor ulang tanpa render, tambahkan `-- --skip-renders`. Di komputer lain, ganti path executable Blender. Script tidak menggunakan add-on MCP, layanan pembuat model, API key, atau download aset. Proses background menjaga scene Blender yang sedang dibuka pengguna tetap terpisah. File dengan nama output TERRA yang sama akan diperbarui saat generator dijalankan ulang.
+
+`assets:prepare` menghasilkan `blender/scene-input.json` menggunakan engine TypeScript yang juga dipakai website. Render kawasan native menggunakan alternatif tanggul 2 m dengan muka air 0,75 m dan penurunan 0,10 m. Model web membangun terrain dan air langsung dari input aktif, sehingga tidak memakai mask statis GLB kawasan sebagai hasil perhitungan.
+
+## Output nyata
+
+| Berkas | Isi |
+| --- | --- |
+| `blender/terra_assets.blend` | Library native dengan satu collection per modul/variasi |
+| `blender/terra_coastal_scene.blend` | Library, katalog, kawasan 40 bangunan, terrain, air, dan kamera |
+| `renders/terra_asset_sheet.png` | Pratinjau 18 modul/variasi |
+| `renders/terra_coastal_overview.png` | Render kawasan dan tanggul contoh |
+| `renders/terra_clinic_closeup.png` | Close-up puskesmas dalam kawasan |
+| `renders/terra_infrastructure_closeup.png` | Close-up pintu air, pompa, dan kawasan pesisir |
+| `../public/models/terra/*.glb` | 18 modul mandiri dan satu scene kawasan |
+| `../public/models/terra/manifest.json` | Dimensi, jumlah mesh/segitiga, dan byte aktual per modul |
+| `../public/models/terra/placement.json` | Seed, vegetasi, jalan, infrastruktur, dan pemetaan 40 ID bangunan |
+
+18 modul berjumlah **13.924 segitiga** dan **1.166.660 byte** untuk seluruh GLB modular. GLB kawasan berukuran **1.692.156 byte** pada hasil generator versi ini. Lihat manifest untuk ukuran setiap modul; angka akan berubah bila parameter geometri diubah. Scene kawasan merupakan alternatif pratinjau dengan pembesaran elevasi visual ×3,5.
+
+Kelompok aset: tiga rumah pesisir, rumah panggung, puskesmas, sekolah, tiga pohon tropis, mangrove, tanggul lurus dan sudut, pintu air, pompa, kolam retensi, jalan lurus dan persimpangan, serta jembatan. Pintu, jendela, kanopi, ramp, pagar, akar tunjang, dan pipa menggunakan geometri. Material Principled BSDF kompatibel glTF; tekstur eksternal tidak diperlukan.
+
+## Koordinat dan identitas
+
+Satuan asli adalah meter. Blender memakai Z-up; ekspor glTF memakai Y-up. Website mengubah `local x` menjadi `world x = x − 160`, `local y` menjadi `world z = y − 120`, dan elevasi meter menjadi `world y = elevasi`. Sejak revisi volume air, website memakai skala vertikal 1:1 pada terrain dan air serta menyesuaikan tinggi model ke `heightM` dataset. Ini menjaga submersi visual konsisten; tinggi bangunan tetap merupakan asumsi sintetis. Scene Blender hasil ekspor sebelumnya mempertahankan pembesaran vertikal ×3,5 untuk render pratinjau. Aset modular berorientasi depan ke world +Z setelah ekspor. Origin kelompok berada pada pusat alas.
+
+Bangunan pada scene kawasan memiliki metadata `assetId` yang sesuai dengan `src/lib/dataset.ts`. Website menyalin GLB modul dan memasang ID yang sama pada root serta mesh anak agar raycast memilih data yang benar. Bagian `gate_panel`, `gate_wheel`, dan `retention_water` dipertahankan terpisah. Material dan geometri modul dipakai ulang pada renderer.
+
+Jalan, mangrove, pintu air, pompa, jembatan, dan kolam merupakan ilustrasi kawasan. Elemen tersebut tidak menambah kapasitas drainase atau mengubah hasil BFS. Hanya intervensi aktif yang digambar pada workspace atau Studio Mitigasi memengaruhi engine. Tanggul visual mengikuti input intervensi aktif, bukan tanggul statis dari GLB kawasan.
+
+## Render dan pemeriksaan
+
+Render memakai Cycles, 20 samples, denoising, pencahayaan siang, kamera ortografis, dan view transform Standard. Generator membuka ulang kedua `.blend` dan memeriksa scene serta material sebelum mencetak `REOPEN_OK`. Log eksekusi ada di `../assets-blender-build.log`.
+
+Website memuat 18 GLB modular dengan GLTFLoader dan menampilkan loading/retry. Mode 2D memakai kamera tegak dari atas pada scene yang sama, dengan transisi kamera 650 ms; peta SVG sederhana menjadi fallback jika WebGL gagal. Gelombang memakai shader dan perubahan muka air memakai transisi 800 ms. Skala elevasi website adalah 1:1. Tanggul baru naik dari bawah tanah selama 1.400 ms; perubahan muka air tidak membangunnya ulang. Kaki tanggul ditanam mengikuti sisi terendah DEM dan air sisi basah dipotong pada penampang miring modul agar tidak meninggalkan celah selebar sel raster. Koreksi kontak hanya memengaruhi visual, bukan mask atau metrik engine. Tombol jeda dan preferensi `prefers-reduced-motion` menerapkan posisi akhir langsung. Suara dibuat melalui Web Audio setelah pengguna mengaktifkannya; tersedia tombol mute.
+
+Pemeriksaan browser mencakup pemuatan semua GLB, perpindahan kamera/mode, perubahan air tanpa mengubah snapshot analisis, konfigurasi ponsel, dan graph audio yang benar-benar dijalankan. Uji graph audio tidak memastikan volume speaker atau pengaturan mute perangkat pengguna.

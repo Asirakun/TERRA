@@ -1,0 +1,15 @@
+[build]
+  command = "npm run build"
+  publish = "out"
+
+[build.environment]
+  NODE_VERSION = "22"
+  NETLIFY_NEXT_PLUGIN_SKIP = "true"
+
+# This project exports HTML per route. Do not add a /* -> /index.html SPA rewrite:
+# it would hide missing assets and break Next.js static route payloads.
+
+[dev]
+  command = "npm run dev"
+  targetPort = 3000
+  port = 8888

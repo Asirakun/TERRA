@@ -1,0 +1,6 @@
+* text=auto eol=lf
+*.blend binary
+*.glb binary
+*.png binary
+# Upstream license text is retained verbatim, including its original whitespace.
+THIRD_PARTY_NOTICES.txt -whitespace
