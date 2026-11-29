@@ -10,9 +10,11 @@ import { leveeWaterContacts, leveeBaseElevation } from '@/lib/levee-contact';
 import { SceneBatches, pickedAssetId } from '@/lib/scene-batches';
 import { fitDistrict } from '@/lib/scene-framing';
 import { ResolutionBudget, QUALITY_LABELS, type RenderQuality } from '@/lib/render-quality';
+import { unknownRegions, unknownMaskHeight, type UnknownRegion } from '@/lib/unknown-area';
 import type { Intervention, Layers, Point, ScenarioInput, SimulationRun, SimulationOutput } from '@/lib/types';
 
 const EXAGGERATION = 1;
+const UNKNOWN_AREA_M2=DEMO.domain.filter(value=>value===3).length*DEMO.cellSizeM**2;
 type Props = { run: SimulationRun | null; previewInput?: ScenarioInput; layers: Layers; interventions: Intervention[]; zoom: number; cameraReset: number; selectedAsset: string | null; onSelect: (id: string) => void; onUnavailable: () => void; motionEnabled?: boolean; immersive?: boolean; zoneBounds?: [number, number, number, number]; viewMode?: 'top' | 'perspective'; drawPoints?: Point[]; drawKind?: string | null; onPoint?: (point: Point) => void; quality?: RenderQuality };
 type Handle = { dirty: boolean; controls: OrbitControls; camera: THREE.OrthographicCamera; update: () => void; select: () => void; setView: (reset?: boolean) => void; draw: () => void };
 function surfaceHeight(elevations: number[], x: number, z: number) {
@@ -23,6 +25,7 @@ function terrainGeometry(elevations: number[], elevationLayer: boolean) {
   const points:number[]=[],colors:number[]=[],color=new THREE.Color();
   for(let r=0;r<24;r++)for(let c=0;c<32;c++){
     const i=r*32+c;
+    if(DEMO.domain[i]===3)continue;
     const x=c*10-160,z=r*10-120,h=surfaceHeight(elevations,c*10+5,r*10+5);
     points.push(x,h,z,x,h,z+10,x+10,h,z,x+10,h,z,x,h,z+10,x+10,h,z+10);
     if(DEMO.domain[i]===2)color.set('#ded7bf');else if(DEMO.domain[i]===3)color.set('#c9d4dc');else if(elevationLayer)color.setHSL(.4-DEMO.elevations[i]/20000,.28,.72);else color.set(DEMO.elevations[i]<300?'#e5d9bb':(r+c)%5?'#aec9a3':'#b8d2ad');
@@ -51,6 +54,17 @@ function waterMaterial(){return new THREE.ShaderMaterial({transparent:false,dept
   void main(){if(vDepth<=.0001)discard;float ripple=sin(vXZ.x*.23+vXZ.y*.19+uTime*.65)+sin(vXZ.y*.32-uTime*.45);float foam=smoothstep(1.75,1.98,ripple)*.24;
   vec3 color=mix(vec3(.40,.76,.88),vec3(.17,.53,.73),clamp(vDepth/4.0,0.0,1.0));if(vFace<.5)color=mix(color,vec3(.94,.99,1.0),foam);else color*=.82;gl_FragColor=vec4(color,1.0);}`});}
 
+function unknownGeometry(regions:UnknownRegion[]){
+  const positions:number[]=[];
+  for(const region of regions)for(const i of region.cells){const x=i%32*10-160,z=Math.floor(i/32)*10-120,h=region.referenceM;
+    positions.push(x,h,z,x,h,z+10,x+10,h,z,x+10,h,z,x,h,z+10,x+10,h,z+10);}
+  return new THREE.BufferGeometry().setAttribute('position',new THREE.Float32BufferAttribute(positions,3));
+}
+function unknownMaterial(){return new THREE.ShaderMaterial({side:THREE.DoubleSide,depthWrite:true,
+  uniforms:{uLevel:{value:.75}},
+  vertexShader:`uniform float uLevel;varying vec2 vXZ;void main(){vec3 p=position;vXZ=p.xz;p.y=max(p.y,uLevel)+.06;gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.0);}`,
+  fragmentShader:`varying vec2 vXZ;void main(){float stripe=step(.72,fract((vXZ.x+vXZ.y)*.3));gl_FragColor=vec4(mix(vec3(.90,.94,.98),vec3(.47,.59,.72),stripe),1.0);}`});}
+
 function exposureMarkerTexture(){
   const canvas=document.createElement('canvas');canvas.width=96;canvas.height=120;const ctx=canvas.getContext('2d')!;
   ctx.fillStyle='#e43e49';ctx.strokeStyle='#ffffff';ctx.lineWidth=5;
@@ -62,6 +76,7 @@ function exposureMarkerTexture(){
 
 export default function TerrainScene(props:Props){
   const hostRef=useRef<HTMLDivElement>(null),api=useRef<Handle|null>(null),latest=useRef(props);latest.current=props;
+  const unknownAnchor=useRef<HTMLDivElement>(null),[unknownOpen,setUnknownOpen]=useState(false);
   const[status,setStatus]=useState<'loading'|'ready'|'error'>('loading'),[attempt,setAttempt]=useState(0),[fps,setFps]=useState<number|null>(null);
   useEffect(()=>{
     const host=hostRef.current;if(!host)return;
@@ -82,6 +97,11 @@ export default function TerrainScene(props:Props){
     const world=new THREE.Group();scene.add(world);
     const initialInput=latest.current.previewInput??latest.current.run?.input??BASELINE_INPUT,initial=simulate(DEMO,initialInput);
     let currentElevation=initial.effectiveElevation;
+    let missingRegions=unknownRegions(DEMO,currentElevation),lastUnknownPosition='',lastUnknownAnchor:HTMLDivElement|null=null;
+    const unknownProjection=new THREE.Vector3();
+    const unknown=new THREE.Mesh(unknownGeometry(missingRegions),unknownMaterial());unknown.renderOrder=3;unknown.frustumCulled=false;world.add(unknown);
+    renderer.domElement.dataset.unknownCells=String(missingRegions.reduce((sum,region)=>sum+region.cells.length,0));
+    renderer.domElement.dataset.unknownStyle='hatched';
     const ground=new THREE.Mesh(terrainGeometry(currentElevation,latest.current.layers.elevation),new THREE.MeshStandardMaterial({vertexColors:true,roughness:.95,side:THREE.DoubleSide}));ground.receiveShadow=true;world.add(ground);
     const base=new THREE.Mesh(new THREE.BoxGeometry(320,5.5,240),new THREE.MeshStandardMaterial({color:'#e7d6b5',roughness:1}));base.position.y=-4.8;base.receiveShadow=true;world.add(base);
     const strata=new THREE.Mesh(new THREE.BoxGeometry(320.3,.55,240.3),new THREE.MeshStandardMaterial({color:'#f7ebd2',roughness:1}));strata.position.y=-6.8;world.add(strata);
@@ -208,6 +228,7 @@ export default function TerrainScene(props:Props){
       const nextTerrain=result.effectiveElevation.join(','),terrainChanged=nextTerrain!==terrainSignature;
       currentElevation=result.effectiveElevation;
       if(terrainChanged||terrainColor!==latest.current.layers.elevation){ground.geometry.dispose();ground.geometry=terrainGeometry(currentElevation,latest.current.layers.elevation);terrainColor=latest.current.layers.elevation;}
+      if(terrainChanged){missingRegions=unknownRegions(DEMO,currentElevation);unknown.geometry.dispose();unknown.geometry=unknownGeometry(missingRegions);}
       vegetationBatch.group.visible=latest.current.layers.vegetation;
       liveInput=input;waterFrom=level;targetLevel=input.waterLevelMm/1000*EXAGGERATION;transitionStart=performance.now();
       if(latest.current.motionEnabled===false)level=targetLevel;
@@ -217,7 +238,7 @@ export default function TerrainScene(props:Props){
       if(terrainChanged||gridVisible!==latest.current.layers.grid){disposeOwned(gridGroup);gridGroup.clear();
       if(latest.current.layers.grid){
         const points:number[]=[];
-        for(let i=0;i<768;i++){if(DEMO.domain[i]===2)continue;const x=i%32*10-160,z=Math.floor(i/32)*10-120,h=pointHeight(x+165,z+125)+.05;points.push(x,h,z,x+10,h,z,x+10,h,z,x+10,h,z+10,x+10,h,z+10,x,h,z+10,x,h,z+10,x,h,z);}
+        for(let i=0;i<768;i++){if(DEMO.domain[i]===2||DEMO.domain[i]===3)continue;const x=i%32*10-160,z=Math.floor(i/32)*10-120,h=pointHeight(x+165,z+125)+.05;points.push(x,h,z,x+10,h,z,x+10,h,z,x+10,h,z+10,x+10,h,z+10,x,h,z+10,x,h,z+10,x,h,z);}
         gridGroup.add(new THREE.LineSegments(new THREE.BufferGeometry().setAttribute('position',new THREE.Float32BufferAttribute(points,3)),new THREE.LineBasicMaterial({color:'#7396af',transparent:true,opacity:.35})));
       }gridVisible=latest.current.layers.grid;}
       if(terrainChanged){for(const parent of[buildings,vegetation,infrastructure])for(const obj of parent.children){obj.userData.fromY=obj.position.y;obj.userData.targetY=pointHeight(obj.userData.localX,obj.userData.localY);}placementsMoving=true;}
@@ -251,6 +272,7 @@ export default function TerrainScene(props:Props){
       }
       const cameraState=cameraTransition?'moving':'idle';if(renderer.domElement.dataset.cameraTransition!==cameraState)renderer.domElement.dataset.cameraTransition=cameraState;
       const changed=cameraTransition?false:controls.update(),t=motion?Math.min(1,(time-transitionStart)/800):1,eased=t*t*(3-2*t);level=THREE.MathUtils.lerp(waterFrom,targetLevel,eased);water.material.uniforms.uLevel.value=level;
+      unknown.material.uniforms.uLevel.value=latest.current.layers.inundation?level:-1000000;
       const renderedLevel=Math.round(level*1000/10)*10;
       if(renderedLevel!==lastBuiltLevel&&(time-lastHydrologyFrame>75||t===1)){refreshWater({...liveInput,waterLevelMm:renderedLevel});lastHydrologyFrame=time;}
       if(renderer.domElement.dataset.renderedWaterLevelMm!==String(renderedLevel))renderer.domElement.dataset.renderedWaterLevelMm=String(renderedLevel);
@@ -269,6 +291,14 @@ export default function TerrainScene(props:Props){
         if(lastRenderedAt&&motion)frameIntervals.push(time-lastRenderedAt);lastRenderedAt=time;
         renderer.render(scene,camera);renderedFrames++;handle.dirty=false;
       }else lastRenderedAt=0;
+      const anchor=unknownAnchor.current,region=missingRegions[0];
+      if(anchor&&region&&(rendering||anchor!==lastUnknownAnchor)){
+        const p=unknownProjection.set(region.x-160,unknownMaskHeight(region.referenceM,latest.current.layers.inundation?level:-1000000),region.y-120).project(camera);
+        const hidden=p.z< -1||p.z>1||Math.abs(p.x)>1||Math.abs(p.y)>1;if(anchor.hidden!==hidden)anchor.hidden=hidden;
+        const x=Math.round(Math.max(64,Math.min(host.clientWidth-64,(p.x+1)*host.clientWidth/2))),y=Math.round((1-p.y)*host.clientHeight/2);
+        const position=`translate3d(${x}px,${y-10}px,0)`;
+        if(position!==lastUnknownPosition||anchor!==lastUnknownAnchor){anchor.style.transform=position;lastUnknownPosition=position;lastUnknownAnchor=anchor;}
+      }
       if(time-sampleStart>=1000){
         const continuous=motion&&renderedFrames>1,fpsValue=continuous?Math.round(renderedFrames*1000/(time-sampleStart)):null;
         setFps(fpsValue);renderer.domElement.dataset.fps=fpsValue===null?'paused':String(fpsValue);
@@ -310,5 +340,10 @@ export default function TerrainScene(props:Props){
   useEffect(()=>{api.current?.setView();api.current?.draw();},[props.viewMode,props.onPoint,props.drawPoints,props.drawKind]);
   useEffect(()=>{const handle=api.current;if(handle){handle.camera.zoom=props.zoom;handle.camera.updateProjectionMatrix();handle.dirty=true;}},[props.zoom]);
   useEffect(()=>{api.current?.setView(true);},[props.cameraReset]);
-  return <div className="terrain-scene" ref={hostRef} data-model-status={status}>{status==='ready'&&<output className="scene-fps" aria-label="Performa peta" aria-live="off" title={`Kualitas ${QUALITY_LABELS[props.quality??'auto'].toLowerCase()} · FPS terukur saat animasi berjalan`}>{props.motionEnabled===false?'Animasi dijeda':fps===null?'Mengukur…':`${fps} FPS`}</output>}{status==='loading'&&<div className="model-loading" role="status"><span className="loading-bar"/><strong>Menata kawasan pesisir…</strong><span>Memuat aset Blender</span></div>}{status==='error'&&<div className="model-loading model-load-error" role="alert"><strong>Aset 3D belum dapat dimuat.</strong><span>Periksa koneksi atau gunakan peta 2D.</span><button className="button button-primary" onClick={()=>setAttempt(value=>value+1)}>Coba muat ulang model</button><button className="text-link" onClick={props.onUnavailable}>Gunakan mode 2D</button></div>}</div>;
+  return <div className="terrain-scene" ref={hostRef} data-model-status={status}>
+    {status==='ready'&&props.immersive&&!props.onPoint&&<div className="unknown-area-anchor" ref={unknownAnchor}>
+      <button className="unknown-area-label" aria-label="Penjelasan area tanpa data elevasi" aria-expanded={unknownOpen} onClick={()=>setUnknownOpen(value=>!value)}><i aria-hidden="true"/>Elevasi kosong</button>
+      {unknownOpen&&<div className="unknown-area-note" role="note"><button aria-label="Tutup penjelasan area tanpa data" onClick={()=>setUnknownOpen(false)}>×</button><strong>Data elevasi belum tersedia</strong><p>Status genangan pada area berarsir ({UNKNOWN_AREA_M2.toLocaleString('id-ID')} m²) belum dapat ditentukan.</p></div>}
+    </div>}
+    {status==='ready'&&<output className="scene-fps" aria-label="Performa peta" aria-live="off" title={`Kualitas ${QUALITY_LABELS[props.quality??'auto'].toLowerCase()} · FPS terukur saat animasi berjalan`}>{props.motionEnabled===false?'Animasi dijeda':fps===null?'Mengukur…':`${fps} FPS`}</output>}{status==='loading'&&<div className="model-loading" role="status"><span className="loading-bar"/><strong>Menata kawasan pesisir…</strong><span>Memuat aset Blender</span></div>}{status==='error'&&<div className="model-loading model-load-error" role="alert"><strong>Aset 3D belum dapat dimuat.</strong><span>Periksa koneksi atau gunakan peta 2D.</span><button className="button button-primary" onClick={()=>setAttempt(value=>value+1)}>Coba muat ulang model</button><button className="text-link" onClick={props.onUnavailable}>Gunakan mode 2D</button></div>}</div>;
 }

@@ -8,7 +8,9 @@ let pending: Promise<AssetLibrary> | null = null;
 export function loadAssetLibrary(): Promise<AssetLibrary> {
   if (pending) return pending;
   pending = (async () => {
-    const responses = await Promise.all([fetch('/models/terra/manifest.json'), fetch('/models/terra/placement.json')]);
+    // Revalidate mutable layout files after a deployment, even if a previous
+    // response was cached for an hour. Heavy GLB geometry is still shared.
+    const responses = await Promise.all([fetch('/models/terra/manifest.json', { cache: 'no-cache' }), fetch('/models/terra/placement.json', { cache: 'no-cache' })]);
     if (responses.some(r => !r.ok)) throw new Error('Manifest model belum dapat dimuat.');
     const [manifest, placement] = await Promise.all(responses.map(r => r.json())) as [AssetManifest, Placement];
     const loader = new GLTFLoader(), models = new Map<string, THREE.Group>();

@@ -11,15 +11,15 @@ Renderer menargetkan 60 FPS. Kecepatan aktual bergantung pada GPU, resolusi laya
 - Mode otomatis menurunkan rasio pixel setelah dua interval lambat dan menaikkannya setelah sepuluh interval stabil. Penurunan dibatasi sampai 0,75; kenaikan dibatasi rasio perangkat atau 1,5. Pada rasio di bawah 1, bayangan dinonaktifkan. Mode ringan memakai rasio paling tinggi 1 dan tanpa bayangan. Kualitas hanya memengaruhi render, bukan DEM, mask, atau metrik.
 - Ringkasan performa ditulis paling sering sekali per detik untuk menghindari pembaruan DOM setiap frame. Geometri/material GLB dipakai ulang antarrute; buffer instance dilepas saat scene dibongkar.
 
-Pada baseline 40 bangunan tanpa tanggul, panggilan gambar stabil turun dari sekitar 490 menjadi 90 per frame, pengurangan sekitar 82%. Angka ini tidak mencakup frame pembentukan bayangan awal atau frame animasi tanggul yang perlu menggambar shadow map.
+Pada baseline 40 bangunan tanpa tanggul, panggilan gambar stabil turun dari sekitar 490 menjadi 91 per frame, pengurangan sekitar 81%. Satu panggilan dipakai untuk mask berarsir yang menandai area tanpa data elevasi. Angka ini tidak mencakup frame pembentukan bayangan awal atau frame animasi tanggul yang perlu menggambar shadow map.
 
 Pengukuran 30 November 2026 menggunakan Chrome 158 headless, Intel UHD Graphics melalui Direct3D11, viewport 1440 × 1000, dan rasio pixel 1 menghasilkan:
 
 | Kualitas | Minimum | Median | Maksimum | Panggilan gambar/frame |
 | --- | --- | --- | --- | --- |
-| Otomatis | 60 FPS | 60 FPS | 60 FPS | 90 |
-| Detail | 60 FPS | 60 FPS | 60 FPS | 90 |
-| Ringan | 60 FPS | 60 FPS | 60 FPS | 90 |
+| Otomatis | 60 FPS | 60 FPS | 60 FPS | 91 |
+| Detail | 60 FPS | 60 FPS | 60 FPS | 91 |
+| Ringan | 60 FPS | 60 FPS | 60 FPS | 91 |
 
 Masing-masing kualitas diukur dalam lima interval setelah pemanasan pada skenario dasar dengan gelombang aktif. Tidak ditemukan error JavaScript. Pengukuran singkat ini tidak mencakup seluruh interaksi, resolusi tinggi, atau perangkat lain; kemampuan 60 FPS tetap perlu diperiksa pada perangkat demonstrasi.
 
