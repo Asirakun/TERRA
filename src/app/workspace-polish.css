@@ -2,6 +2,8 @@
 .app-shell { --navigation-width:82px; }
 .app-shell.nav-detail { --navigation-width:233px; }
 .app-shell .sidebar { width:var(--navigation-width); padding:0 12px; }
+.app-shell.nav-icons .sidebar { width:82px; }
+.app-shell.nav-detail .sidebar { width:233px; }
 .app-shell .main-shell { margin-left:var(--navigation-width); }
 .app-shell .brand { justify-content:center; padding:19px 0 14px; gap:11px; }
 .app-shell.nav-icons .brand>div,.app-shell.nav-icons .nav-link>span,.app-shell.nav-icons .sidebar-profile>span:not(.avatar) { display:none; }

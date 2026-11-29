@@ -14,9 +14,14 @@ test('navbar detail/icon preference persists; one simulation menu and the new lo
   expect(await canvas.boundingBox()).toEqual(beforeCanvas);expect(await dock.boundingBox()).toEqual(beforeDock);
   await page.reload();
   await expect(page.locator('.app-shell')).toHaveClass(/nav-detail/);
+  await expect(page.locator('.sidebar')).toHaveCSS('width','233px');
   await page.getByRole('button',{name:'Tampilkan navbar ikon saja',exact:true}).click();
   await expect(page.locator('.app-shell')).toHaveClass(/nav-icons/);
-  await expect(page.locator('.sidebar')).toHaveCSS('width','82px');
+  try { await expect(page.locator('.sidebar')).toHaveCSS('width','82px'); }
+  catch(error){
+    console.info('Navigation transition diagnostics',await page.locator('.sidebar').evaluate(element=>({mode:element.parentElement?.className,viewport:innerWidth,visibility:document.visibilityState,width:getComputedStyle(element).width,target:getComputedStyle(element).getPropertyValue('--navigation-width'),animations:element.getAnimations().map(animation=>({state:animation.playState,time:animation.currentTime,timing:animation.effect?.getComputedTiming()}))})));
+    throw error;
+  }
   await page.goto('/twin/');await expect(page).toHaveURL(/\/$/);await expect(page).not.toHaveURL(/\/twin\//);
   await expect(page.locator('.coastal-workspace')).toBeVisible();
 });
