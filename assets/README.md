@@ -39,6 +39,8 @@ Satuan asli adalah meter. Blender memakai Z-up; ekspor glTF memakai Y-up. Websit
 
 Bangunan pada scene kawasan memiliki metadata `assetId` yang sesuai dengan `src/lib/dataset.ts`. Website menyalin GLB modul dan memasang ID yang sama pada root serta mesh anak agar raycast memilih data yang benar. Bagian `gate_panel`, `gate_wheel`, dan `retention_water` dipertahankan terpisah. Material dan geometri modul dipakai ulang pada renderer.
 
+Renderer web menggabungkan mesh berulang menggunakan `InstancedMesh`; setiap instance tetap terhubung ke `assetId`, termasuk ketika layer disembunyikan atau terrain berubah. Footprint rumah diperlebar 28% untuk keterbacaan, sedangkan skala vertikal tetap berasal dari `heightM`. Framing kamera dihitung dari batas kawasan dan ruang di luar panel. Kolam retensi berada pada koordinat `(280, 220)` agar tidak menimpa sel NoData di kolom 29. Penempatan ini sudah diterapkan pada manifest, generator, scene native, dan GLB kawasan; render PNG katalog sebelumnya belum dibuat ulang karena bentuk modul tidak berubah.
+
 Jalan, mangrove, pintu air, pompa, jembatan, dan kolam merupakan ilustrasi kawasan. Elemen tersebut tidak menambah kapasitas drainase atau mengubah hasil BFS. Hanya intervensi aktif yang digambar pada workspace atau Studio Mitigasi memengaruhi engine. Tanggul visual mengikuti input intervensi aktif, bukan tanggul statis dari GLB kawasan.
 
 ## Render dan pemeriksaan

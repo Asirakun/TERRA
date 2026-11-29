@@ -158,3 +158,10 @@
  .app-shell .sidebar,.app-shell .main-shell,.app-shell .sidebar *,.immersive-shell .topbar,.coastal-map-context,.coastal-clean .map-immersive>.map-panel-heading,.coastal-metrics,.flood-marker-legend,.coastal-scenario-dock .coastal-dock-content { transition:none; }
  .coastal-dock-content>[role=tabpanel] { animation:none; }
 }
+.map-quality select { max-width:102px; height:34px; border:1px solid #dbe7f6; border-radius:7px; color:#53779e; background:#fff; padding:0 7px; font:inherit; font-size:11px; cursor:pointer; }
+.scene-fps { position:absolute; z-index:3; left:28px; top:139px; color:#6b89a7; font-size:10px; font-variant-numeric:tabular-nums; pointer-events:none; }
+.coastal-clean .map-immersive .scene-fps { left:calc(var(--navigation-width) - 82px + 28px); transition:left .3s ease; }
+@media(max-width:800px) {
+ .map-quality select { height:30px; max-width:86px; padding:0 4px; font-size:10px; }
+ .coastal-clean .map-immersive .scene-fps { top:119px; left:16px; }
+}

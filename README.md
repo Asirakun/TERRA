@@ -46,6 +46,10 @@ Tanggul analitis dirasterisasi pada sel 10 m, sedangkan modul Blender lebih tipi
 
 Aset 3D berasal dari 18 GLB asli yang dibuat menggunakan Blender 5.3. File native, generator, render, ukuran, dan petunjuk ekspor tersedia di [assets/README.md](assets/README.md). Air memiliki gelombang dan transisi saat parameter diubah. **Pratinjau air tidak mengubah metrik hasil terakhir** sampai pengguna menekan Perbarui analisis. Gunakan tombol suara pada toolbar peta untuk mengaktifkan efek air, tanah, intervensi, dan selesai simulasi; tersedia mute serta jeda animasi pada kedua sudut kamera. Gerakan dinonaktifkan saat preferensi reduced motion aktif.
 
+Kamera awal menyesuaikan batas kawasan dengan ruang yang tersedia di antara navigasi dan panel kanan. Footprint model bangunan diperlebar 28% untuk keterbacaan; tinggi tetap mengikuti `heightM` sehingga ambang submersi visual tidak bergeser. Kolam retensi dipindahkan ke koordinat lokal `(280, 220)` agar seluruh alasnya berada di daratan dengan elevasi diketahui. Air skenario dapat menutupi kolam dan bibirnya saat muka air melampaui elevasinya; fungsi penampungan kolam belum dimodelkan oleh engine.
+
+Renderer menargetkan 60 FPS dengan penjadwalan berdasarkan waktu layar, instancing bagian model yang berulang, penanda paparan dalam satu batch, serta pembaruan terrain/jalan/bayangan hanya bila diperlukan. Pilihan **Otomatis** menyesuaikan ketajaman berdasarkan waktu frame; **Detail** mempertahankan ketajaman dan bayangan; **Ringan** membatasi resolusi dan menonaktifkan bayangan. Indikator FPS mengukur frame yang benar-benar dirender, menampilkan status jeda saat animasi dijeda, dan tidak menjanjikan 60 FPS pada semua perangkat. Preferensi kualitas tersimpan pada browser. Prosedur pengukuran GPU: [performa 3D](docs/PERFORMANCE_3D.md).
+
 Halaman Prioritas & Siaga mengurutkan enam sektor sintetis berdasarkan indeks transparan: 35% proporsi area terendam, 25% proporsi bangunan terpapar, 20% proporsi fasilitas terpapar, dan 20% kedalaman maksimum yang dinormalisasi hingga 1,5 m. Ini heuristik kajian awal, bukan urutan penyelamatan warga atau informasi risiko aktual. Data penduduk, kelompok rentan, kapasitas fasilitas, dan rute evakuasi belum tersedia. Tips persiapan merujuk BPBD dan BMKG; checklist disimpan di browser.
 
 Navigasi, tabel, dan panel menyesuaikan layar ponsel. Peta SVG sederhana menjadi fallback bila WebGL tidak tersedia. Workspace disimpan di IndexedDB browser, sehingga tetap ada setelah reload. Setelah tab dimuat dan worker siap, simulasi lokal dan ekspor dapat digunakan saat koneksi terputus. Aplikasi belum memiliki service worker untuk membuka tab baru sepenuhnya offline. Unduh JSON untuk memindahkan input ke perangkat lain.
@@ -70,6 +74,9 @@ Input, dataset, versi metode, dan hasil memiliki SHA-256. Hasil lokal diberi sta
 | `src/components/terra-provider.tsx` | Draft, snapshot, revisi, job, autosave, akun opsional |
 | `src/components/map-2d.tsx` | SVG untuk miniatur, fallback, dan peta delta |
 | `src/components/terrain-scene.tsx` | Scene Blender, kamera perspektif/atas, raycast, animasi tanggul |
+| `src/lib/scene-batches.ts` | Instancing model, transform, visibilitas, dan pemilihan ID bangunan |
+| `src/lib/scene-framing.ts` | Framing kawasan pada ruang yang tersedia tanpa menggeser panel |
+| `src/lib/render-quality.ts` | Batas resolusi adaptif dan pilihan kualitas |
 | `src/lib/flood-volume.ts` | Volume air tertutup dari DEM dan potongan kontak tanggul |
 | `src/lib/levee-contact.ts` | Potongan visual sisi basah sampai penampang tanggul |
 | `src/lib/report.ts` | PDF, CSV, JSON, provenance |

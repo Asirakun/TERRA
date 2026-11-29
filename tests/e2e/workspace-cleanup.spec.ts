@@ -55,7 +55,7 @@ test('clicking a real 3D building opens a single right-hand building panel',asyn
   await expect(page.locator('canvas')).toHaveAttribute('data-animation','off');
   await expect(page.locator('canvas')).toHaveAttribute('data-camera-transition','idle');
   // Visible Puskesmas roof in the deterministic 1440 x 1000 overview.
-  await page.mouse.click(830,575);
+  await page.mouse.click(851,544);
   await expect(page.getByRole('region',{name:'Detail bangunan terpilih',exact:true})).toBeVisible();
   await expect(page.locator('.asset-details h2')).toHaveText('Puskesmas Bahari');
   await expect(page.getByRole('tab',{name:'Bangunan',exact:true})).toHaveAttribute('aria-selected','true');

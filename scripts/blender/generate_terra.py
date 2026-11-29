@@ -365,7 +365,8 @@ def main():
             CURRENT=scene.collection.children.get('TERRA_Terrain')
             box('Road',(x-160,120-y,DATA['elevations'][cell]/1000*3.5+.14),(12,5.5,.2),'road',0)
         roads.append({'from':[13,y],'to':[307,y]})
-    infrastructure=[{'asset':'sluice','x':307,'y':64,'scale':1,'rotation':0}, {'asset':'pump','x':307,'y':132,'scale':1,'rotation':0},{'asset':'retention','x':300,'y':220,'scale':1,'rotation':0},{'asset':'bridge','x':185,'y':87,'scale':1,'rotation':0}]
+    # Keep the entire basin off the NoData cells at column 29, rows 22/23.
+    infrastructure=[{'asset':'sluice','x':307,'y':64,'scale':1,'rotation':0}, {'asset':'pump','x':307,'y':132,'scale':1,'rotation':0},{'asset':'retention','x':280,'y':220,'scale':1,'rotation':0},{'asset':'bridge','x':185,'y':87,'scale':1,'rotation':0}]
     for i,item in enumerate(infrastructure):
         cell=int(item['y']//10)*32+int(item['x']//10)
         place(TEMPLATES[item['asset']],scene,'Illustrative_'+item['asset'],(item['x']-160,120-item['y'],DATA['elevations'][cell]/1000*3.5),item['scale'])

@@ -20,7 +20,7 @@ test('2D uses the same Blender scene; two map clicks build an animated levee wit
   await expect(canvas).toHaveAttribute('data-levee-count','0');
   await page.getByRole('button',{name:'Gambar di peta Tanggul',exact:true}).click();
   // Known visible points on the map in the deterministic 1440 x 1000 top view.
-  await page.mouse.click(654,370);await expect(page.locator('.quick-levee-panel .field-error')).toContainText('Pilih titik pada daratan');
+  await page.mouse.click(654,270);await expect(page.locator('.quick-levee-panel .field-error')).toContainText('Pilih titik pada daratan');
   await page.mouse.click(402,520);await expect(page.locator('.draw-live-status')).toHaveText('Pilih titik akhir tanggul.');
   // Observe the entire short animation, including frames before Playwright's next action.
   await canvas.evaluate(element=>{
