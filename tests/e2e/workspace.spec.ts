@@ -2,6 +2,9 @@ import { test, expect } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 
 test('complete A/B workflow, actual PDF/CSV/JSON, reload and provenance', async ({ page }) => {
+  // This scenario traverses several routes, exports three formats, and rebuilds
+  // WebGL after reload. Only its total CI budget changes; assertion timeouts stay 10s.
+  if (process.env.CI) test.setTimeout(240000);
   const errors: string[] = []; page.on('pageerror', error => errors.push(error.message));
   await page.goto('/');
   await expect(page.getByRole('heading', { name: 'Ruang eksplorasi iklim', exact: true })).toBeVisible();
