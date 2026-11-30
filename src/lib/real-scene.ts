@@ -27,7 +27,9 @@ export function createRealBuildings(dataset: Dataset, elevations: number[], sour
     const ids:string[]=[],index=geometry.index;
     for(let i=0;i<(index?.count??positions.count);i+=3)ids.push(dataset.assets[meta.getX(index?index.getX(i):i)].id);
     const material=(object.material as THREE.Material).clone();delete material.userData.terraShared;
-    const mesh=new THREE.Mesh(geometry,material);mesh.name=object.name;mesh.castShadow=true;mesh.receiveShadow=true;
+    // Ground/roads retain contact shadows. Avoid self-shadow banding on small
+    // roof slopes in the district-wide shadow map, and save fragment sampling.
+    const mesh=new THREE.Mesh(geometry,material);mesh.name=object.name;mesh.castShadow=true;mesh.receiveShadow=false;
     mesh.userData={assetIdsByFace:ids,facility:object.userData.facility};group.add(mesh);
   });
   group.userData.styleVersion=source.userData.styleVersion;

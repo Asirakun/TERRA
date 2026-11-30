@@ -6,6 +6,7 @@ Renderer menargetkan 60 FPS. Kecepatan aktual bergantung pada GPU, resolusi laya
 
 - Batas lama 32 ms diganti akumulator fase 60 FPS yang mempertahankan sisa waktu pada layar 60/120/144 Hz. Tab tersembunyi tidak dirender.
 - Bagian model Blender yang berbagi geometri/material dirender sebagai instance. ID bangunan, transform anak, layer, dan raycast dipertahankan; sumber model yang dapat diedit berada di luar scene render.
+- Bangunan memancarkan bayangan ke tanah dan jalan. Penerimaan bayangan pada mesh bangunan dinonaktifkan agar atap kecil bebas garis self-shadow dan mengurangi sampling fragmen.
 - Semua penanda paparan menggunakan satu batch billboard. Penanda tetap menghadap kamera dan berada di atas atap atau air, mana yang lebih tinggi.
 - Terrain, jalan, dan grid tidak dibuat ulang hanya karena muka air berubah. Bayangan disimpan sampai posisi, geometri, visibilitas, atau kualitas berubah. Animasi tanggul tetap memperbarui matriks dan bayangan selama bergerak.
 - Mode otomatis menurunkan rasio pixel setelah dua interval lambat dan menaikkannya setelah sepuluh interval stabil. Penurunan dibatasi sampai 0,75; kenaikan dibatasi rasio perangkat atau 1,5. Pada rasio di bawah 1, bayangan dinonaktifkan. Mode ringan memakai rasio paling tinggi 1 dan tanpa bayangan. Kualitas hanya memengaruhi render, bukan DEM, mask, atau metrik.
