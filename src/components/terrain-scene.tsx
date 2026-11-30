@@ -247,6 +247,9 @@ export default function TerrainScene(props:Props){
       const offset=camera.position.clone().sub(controls.target);controls.target.set(asset.x-HALF_W,0,asset.y-HALF_H);camera.position.copy(controls.target).add(offset);controls.update();handle.dirty=true;
     };
     handle.update=()=>{
+      // Pausing is UI state, independent of whether the GPU delivers another
+      // animation frame. Software renderers can delay that frame substantially.
+      if(latest.current.motionEnabled===false){renderer.domElement.dataset.fps='paused';setFps(null);}
       const input=latest.current.previewInput??latest.current.run?.input??BASELINE_INPUT;let result;try{result=simulate(DEMO,input);}catch{return;}
       const nextTerrain=result.effectiveElevation.join(','),terrainChanged=nextTerrain!==terrainSignature;
       currentElevation=result.effectiveElevation;

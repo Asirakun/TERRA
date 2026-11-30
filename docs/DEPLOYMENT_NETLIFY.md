@@ -37,7 +37,7 @@ Deploy Preview sebaiknya tetap menjadi demo tamu. Origin preview berbeda dari pr
 ## 3. Pemeriksaan setelah live
 
 - Halaman langsung dan refresh menghasilkan halaman yang sesuai; path salah menghasilkan 404.
-- Peta memuat 18 GLB tanpa 404; font dan worker berasal dari build yang sama.
+- Peta memuat 1.527 footprint Eretan dan modul GLB tanggul tanpa 404; font, dataset dan worker berasal dari build yang sama.
 - Ganti muka air, gambar tanggul, perbarui analisis, bandingkan skenario, dan unduh satu PDF.
 - Jika cloud aktif: daftar dan verifikasi email, masuk, simpan ke cloud, keluar, lalu muat kembali menggunakan akun yang sama pada sesi browser terpisah.
 - Jalankan pengujian dua akun pada panduan Supabase. Demo lokal yang lulus belum membuktikan konfigurasi layanan produksi sudah benar.

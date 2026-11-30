@@ -9,6 +9,10 @@ test('navbar detail/icon preference persists; one simulation menu and the new lo
   await expect(page.locator('.brand img')).toHaveAttribute('src','/brand/terra-logo.svg');
   const canvas=page.locator('canvas'),dock=page.locator('.coastal-scenario-dock');
   await expect(canvas).toHaveAttribute('data-scene-ready','true',{timeout:45000});
+  // Isolate layout transitions from software WebGL rasterization in CI.
+  // The animation and rendering tests exercise the moving scene separately.
+  if(await page.getByRole('button',{name:'Jeda animasi',exact:true}).count())await page.getByRole('button',{name:'Jeda animasi',exact:true}).click();
+  await expect(canvas).toHaveAttribute('data-animation','off');
   const beforeCanvas=await canvas.boundingBox(),beforeDock=await dock.boundingBox();
   await page.getByRole('button',{name:'Tampilkan navbar detail',exact:true}).click();
   await expect(page.locator('.app-shell')).toHaveClass(/nav-detail/);
@@ -17,6 +21,9 @@ test('navbar detail/icon preference persists; one simulation menu and the new lo
   await page.reload();
   await expect(page.locator('.app-shell')).toHaveClass(/nav-detail/);
   await expect(page.locator('.sidebar')).toHaveCSS('width','233px');
+  await expect(canvas).toHaveAttribute('data-scene-ready','true',{timeout:45000});
+  if(await page.getByRole('button',{name:'Jeda animasi',exact:true}).count())await page.getByRole('button',{name:'Jeda animasi',exact:true}).click();
+  await expect(canvas).toHaveAttribute('data-animation','off');
   await page.getByRole('button',{name:'Tampilkan navbar ikon saja',exact:true}).click();
   await expect(page.locator('.app-shell')).toHaveClass(/nav-icons/);
   try { await expect(page.locator('.sidebar')).toHaveCSS('width','82px'); }
