@@ -20,7 +20,7 @@ export function AssetDetails({ onConfigure }: { onConfigure: () => void }) {
     <span className={`asset-exposure-label ${flooded ? 'is-exposed' : exposure?.status==='unknown'?'is-unknown':''}`}>{flooded && <AlertTriangle size={14}/>} {exposure ? exposureLabel(exposure.status) : 'Belum dianalisis'}</span>
     {terra.dirty && <p className="detail-preview-note">Pratinjau parameter saat ini. Jalankan simulasi untuk menyimpan hasil analisis.</p>}
     <dl className="asset-details-values"><div><dt><Waves size={15}/>Kedalaman skenario</dt><dd>{exposure?.depthMm == null ? 'N/A' : `${meters(exposure.depthMm)} m`}</dd></div><div><dt><Ruler size={15}/>Tinggi dari sumber</dt><dd>{asset.heightM===null?'Belum tersedia':`${asset.heightM.toLocaleString('id-ID')} m`}</dd></div><div><dt><MapPin size={15}/>Koordinat WGS84</dt><dd>{asset.latitude?.toFixed(6)}, {asset.longitude?.toFixed(6)}</dd></div></dl>
-    <p className="asset-detail-note">Footprint dan posisi mengikuti OpenStreetMap. Bentuk vertikal 3D merupakan ilustrasi saat tinggi sumber belum tersedia. Kedalaman berasal dari skenario pada DSM 30 m.</p>
+    <p className="asset-detail-note">Footprint dan posisi mengikuti OpenStreetMap. Bentuk atap, warna, dan fasad merupakan ilustrasi desain; tinggi 3D juga ilustratif saat data sumber belum tersedia. Kedalaman berasal dari skenario pada DSM 30 m.</p>
     {asset.source&&<a className="text-link" href={asset.source.url} target="_blank" rel="noopener noreferrer">Lihat objek di OpenStreetMap</a>}
     <button className="button button-primary full-width" onClick={onConfigure}><SlidersHorizontal size={16}/>Atur skenario</button><Link className="button button-secondary full-width" href="/impact/">Buka analisis dampak</Link>
   </section>;

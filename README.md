@@ -48,7 +48,7 @@ Engine memakai BFS empat tetangga dari mask laut. Sel dilalui bila muka air mela
 
 Contoh reproduksi: muka air 3 m EGM2008 tanpa penurunan tambahan menghasilkan 23,67 ha dan 228 bangunan terpapar. Pada muka air yang sama, contoh tanggul virtual berpuncak 4 m menghasilkan 3,15 ha dan 14 bangunan terpapar. **Angka tersebut hasil model statis, bukan kejadian atau validasi lapangan.**
 
-Dataset sintetis lama dipertahankan sebagai fixture regresi dan untuk membaca revisi cloud lama. Workspace nyata memakai namespace serta ID dataset berbeda; impor lintas dataset ditolak. Akun dan skenario lama tidak dihapus. Berkas Blender kawasan 40 bangunan adalah arsip demonstrasi; renderer nyata membangun mesh dari footprint OSM. Lihat [aset](assets/README.md).
+Dataset sintetis lama dipertahankan sebagai fixture regresi dan untuk membaca revisi cloud lama. Workspace nyata memakai namespace serta ID dataset berbeda; impor lintas dataset ditolak. Akun dan skenario lama tidak dihapus. Berkas Blender kawasan 40 bangunan adalah arsip demonstrasi; renderer nyata memakai dua mesh Blender yang dibangun mengikuti footprint OSM. Lihat [aset](assets/README.md).
 
 ## Penyimpanan dan backend
 
@@ -87,7 +87,7 @@ $env:TERRA_TEST_URL = 'http://127.0.0.1:3010'
 npm run test:e2e
 ```
 
-Playwright memeriksa alur A/B dan berkas ekspor, raycast bangunan nyata, kontak air/tanggul, animasi, layer, ponsel, reload, offline, serta cache. Linux CI memasang Chromium; Windows memakai Chrome terpasang atau `CHROME_PATH`. Renderer menggabungkan 1.527 footprint menjadi dua mesh dan menargetkan 60 FPS, dengan pilihan kualitas adaptif. FPS bergantung perangkat dan diukur dari frame aktual. Lihat [prosedur performa](docs/PERFORMANCE_3D.md).
+Playwright memeriksa alur A/B dan berkas ekspor, raycast bangunan nyata, kontak air/tanggul, animasi, layer, ponsel, reload, offline, serta cache. Linux CI memasang Chromium; Windows memakai Chrome terpasang atau `CHROME_PATH`. Renderer memakai rumah Blender ber-atap oranye yang digabung menjadi dua mesh dan satu mesh jalan mengikuti elevasi sel, serta menargetkan 60 FPS, dengan pilihan kualitas adaptif. FPS bergantung perangkat dan diukur dari frame aktual. Lihat [prosedur performa](docs/PERFORMANCE_3D.md).
 
 ## Lisensi
 

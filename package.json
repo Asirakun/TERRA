@@ -20,7 +20,8 @@
     "test:cloud": "tsx --env-file=.env.cloud.local scripts/check-cloud.ts",
     "release:check": "node scripts/check-release.mjs",
     "postbuild": "node scripts/complete-static-export.mjs",
-    "assets:prepare": "tsx scripts/blender/prepare-scene.ts"
+    "assets:prepare": "tsx scripts/blender/prepare-scene.ts",
+    "assets:eretan": "node scripts/blender/build-eretan.mjs"
   },
   "engines": {
     "node": ">=22.0.0 <23"

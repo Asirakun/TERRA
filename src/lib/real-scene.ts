@@ -1,31 +1,36 @@
 import * as THREE from 'three';
-import { visualHeight } from './dataset';
 import type { Dataset, Point } from './types';
 
-export function createRealBuildings(dataset: Dataset, elevations: number[]) {
+export function createRealBuildings(dataset: Dataset, elevations: number[], source:THREE.Group) {
+  if(source.userData.datasetId!==dataset.id||source.userData.assetCount!==dataset.assets.length)throw new Error('Model Blender tidak cocok dengan dataset aktif.');
   const group=new THREE.Group(),roofs=new Map<string,number>();
-  const width=dataset.width*dataset.cellSizeM,height=dataset.height*dataset.cellSizeM;
-  const ground=([x,y]:Point)=>{const c=Math.max(0,Math.min(dataset.width-1,Math.floor(x/dataset.cellSizeM))),r=Math.max(0,Math.min(dataset.height-1,Math.floor(y/dataset.cellSizeM)));return elevations[r*dataset.width+c]/1000;};
-  for(const facility of [false,true]){
-    const positions:number[]=[],colors:number[]=[],ids:string[]=[];
-    const wall=new THREE.Color('#f5f9ff'),roof=new THREE.Color(facility?'#3677e6':'#87b8f4');
-    const triangle=(a:THREE.Vector3,b:THREE.Vector3,c:THREE.Vector3,color:THREE.Color,id:string)=>{
-      positions.push(...a.toArray(),...b.toArray(),...c.toArray());for(let i=0;i<3;i++)colors.push(color.r,color.g,color.b);ids.push(id);
-    };
-    for(const asset of dataset.assets.filter(asset=>asset.isPublicFacility===facility)){
-      const points=asset.footprint;if(!points||points.length<3)continue;
-      const base=points.map(ground),top=Math.max(ground([asset.x,asset.y]),...base)+visualHeight(asset);roofs.set(asset.id,top);
-      const bottom=points.map(([x,z],i)=>new THREE.Vector3(x-width/2,base[i],z-height/2));
-      const upper=points.map(([x,z])=>new THREE.Vector3(x-width/2,top,z-height/2));
-      for(let i=0;i<points.length;i++){const j=(i+1)%points.length;triangle(bottom[i],bottom[j],upper[j],wall,asset.id);triangle(bottom[i],upper[j],upper[i],wall,asset.id);}
-      for(const[a,b,c]of THREE.ShapeUtils.triangulateShape(points.map(([x,y])=>new THREE.Vector2(x,y)),[]))triangle(upper[a],upper[c],upper[b],roof,asset.id);
+  const cell=([x,y]:Point)=>Math.max(0,Math.min(dataset.height-1,Math.floor(y/dataset.cellSizeM)))*dataset.width+Math.max(0,Math.min(dataset.width-1,Math.floor(x/dataset.cellSizeM)));
+  const bases=dataset.assets.map(asset=>{
+    const indices=[cell([asset.x,asset.y]),...(asset.footprint??[]).map(cell)];
+    return{original:Math.max(...indices.map(i=>dataset.elevations[i]))/1000,current:Math.max(...indices.map(i=>elevations[i]))/1000};
+  });
+  source.updateMatrixWorld(true);
+  source.traverse(object=>{
+    if(!(object instanceof THREE.Mesh))return;
+    const geometry=object.geometry.clone();delete geometry.userData.terraShared;
+    geometry.applyMatrix4(object.matrixWorld);
+    const positions=geometry.getAttribute('position'),meta=geometry.getAttribute('_terra_meta');
+    if(!meta)throw new Error('Atribut bangunan Blender tidak tersedia.');
+    for(let i=0;i<positions.count;i++){
+      const index=meta.getX(i),groundCell=meta.getY(i)-1,base=bases[index];
+      if(!base)throw new Error('ID bangunan pada model tidak cocok.');
+      const delta=groundCell<0?base.current-base.original:(elevations[groundCell]-dataset.elevations[groundCell])/1000;
+      const y=positions.getY(i)+delta;positions.setY(i,y);
+      const id=dataset.assets[index].id;roofs.set(id,Math.max(roofs.get(id)??-Infinity,y));
     }
-    if(!positions.length)continue;
-    const geometry=new THREE.BufferGeometry().setAttribute('position',new THREE.Float32BufferAttribute(positions,3)).setAttribute('color',new THREE.Float32BufferAttribute(colors,3));
-    geometry.computeVertexNormals();geometry.computeBoundingSphere();
-    const mesh=new THREE.Mesh(geometry,new THREE.MeshStandardMaterial({vertexColors:true,roughness:.88,side:THREE.DoubleSide}));
-    mesh.castShadow=true;mesh.receiveShadow=true;mesh.userData={assetIdsByFace:ids,facility};group.add(mesh);
-  }
+    positions.needsUpdate=true;geometry.computeBoundingSphere();geometry.computeBoundingBox();
+    const ids:string[]=[],index=geometry.index;
+    for(let i=0;i<(index?.count??positions.count);i+=3)ids.push(dataset.assets[meta.getX(index?index.getX(i):i)].id);
+    const material=(object.material as THREE.Material).clone();delete material.userData.terraShared;
+    const mesh=new THREE.Mesh(geometry,material);mesh.name=object.name;mesh.castShadow=true;mesh.receiveShadow=true;
+    mesh.userData={assetIdsByFace:ids,facility:object.userData.facility};group.add(mesh);
+  });
+  group.userData.styleVersion=source.userData.styleVersion;
   return{group,roofs};
 }
 

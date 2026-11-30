@@ -1,6 +1,7 @@
 import { access, readFile, readdir, stat } from 'node:fs/promises';
 import { join } from 'node:path';
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 
 const routes=['','auth','compare','impact','methodology','mitigation','preparedness','reports','scenarios','simulation','sources','twin','workspace'];
 for(const route of routes)await access(join('out',route,'index.html'));
@@ -8,6 +9,12 @@ await access('out/404.html');await access('out/_headers');
 const manifest=JSON.parse(await readFile('out/models/terra/manifest.json','utf8'));
 assert.equal(manifest.assets.length,18,'Expected all 18 modular Blender assets.');
 for(const asset of manifest.assets){const path=join('out',asset.url.replace(/^\//,''));assert.equal((await stat(path)).size,asset.bytes,`Model size differs: ${asset.id}`);}
+const settlement=JSON.parse(await readFile('out/models/eretan/settlement-manifest.json','utf8'));
+assert.equal((await stat('out/models/eretan/settlement-v1.glb')).size,settlement.bytes,'Blender settlement export size differs.');
+assert.equal(createHash('sha256').update(await readFile('out/models/eretan/settlement-v1.glb')).digest('hex'),settlement.sha256,'Blender settlement checksum differs.');
+assert.ok(settlement.meshes.length===2&&settlement.meshes.reduce((sum,mesh)=>sum+mesh.triangles,0)<90000,'Settlement exceeds the low-poly draw budget.');
+const dataset=JSON.parse(await readFile('out/data/manifest.json','utf8'));
+assert.equal(settlement.datasetChecksum,dataset.checksum,'Blender geometry refers to another dataset.');
 let files=0,total=0;
 async function inspect(directory){
   for(const entry of await readdir(directory,{withFileTypes:true})){

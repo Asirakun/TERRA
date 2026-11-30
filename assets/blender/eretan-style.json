@@ -1,0 +1,17 @@
+{
+  "version": "eretan-terracotta-v1",
+  "roof": "#dc7840",
+  "roofShade": "#bd542c",
+  "wall": "#fbf6e9",
+  "foundation": "#d4d6cd",
+  "frame": "#f5eee1",
+  "glass": "#456d82",
+  "door": "#648999",
+  "publicAccent": "#3075bb",
+  "eavesFraction": 0.68,
+  "road": "#929da8",
+  "roadEdge": "#ced5d9",
+  "roadMarking": "#faf3df",
+  "roadShoulderM": 0.45,
+  "roadWidthsM": { "trunk": 8, "primary": 7, "secondary": 6, "residential": 3.5, "service": 3 }
+}

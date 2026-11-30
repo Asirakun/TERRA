@@ -43,7 +43,7 @@ function mapSvg(run: SimulationRun) {
   const DEMO=forRun(run),size=DEMO.cellSizeM,w=DEMO.width*size,h=DEMO.height*size;
   const depthColor = (mm: number) => mm <= 250 ? '#70d2de' : mm <= 500 ? '#37b6d1' : mm <= 1000 ? '#168aaf' : mm <= 2000 ? '#12618c' : '#173b6a';
   const cells = DEMO.domain.map((d, i) => `<rect x="${i % DEMO.width * size}" y="${Math.floor(i / DEMO.width) * size}" width="${size+.1}" height="${size+.1}" fill="${d === 2 ? '#204c65' : d === 3 ? '#8c9794' : run.mask[i] === 2 ? depthColor(run.depth[i]) : '#687e61'}"/>`).join('');
-  const buildings = DEMO.assets.map(a => a.footprint?`<polygon points="${a.footprint.map(p=>p.join(',')).join(' ')}" fill="${a.isPublicFacility?'#3677e6':'#e5effb'}" stroke="#537ca8" stroke-width=".5"/>`:`<rect x="${a.x-3}" y="${a.y-2.5}" width="6" height="5" fill="#e5effb"/>`).join('');
+  const buildings = DEMO.assets.map(a => a.footprint?`<polygon points="${a.footprint.map(p=>p.join(',')).join(' ')}" fill="${a.isPublicFacility?'#b75730':'#db8047'}" stroke="#537ca8" stroke-width=".5"/>`:`<rect x="${a.x-3}" y="${a.y-2.5}" width="6" height="5" fill="#e5effb"/>`).join('');
   const interventions = run.input.interventions.filter(i => i.enabled).map(item => `<polyline points="${item.coordinates.map(p => p.join(',')).join(' ')}" fill="none" stroke="#f5cc77" stroke-width="2"/>`).join('');
   return `<svg xmlns="http://www.w3.org/2000/svg" width="960" height="720" viewBox="0 0 ${w} ${h}"><rect width="${w}" height="${h}" fill="#204c65"/>${cells}${buildings}${interventions}<text x="9" y="${h-9}" font-family="Arial" font-size="${size*.4}" fill="#fff">${DEMO.mode==='real'?'© OpenStreetMap contributors | Copernicus DEM':'DATA SINTETIS'} | ${DEMO.crs} | ${size} m/sel</text></svg>`;
 }
@@ -76,7 +76,7 @@ export async function createPdf(title: string, scenario: Scenario, comparison?: 
   const boxY = y + 2;
   metrics.forEach(([label, value], i) => { const x = 16 + i * 45.5; pdf.setFillColor(236, 242, 235); pdf.roundedRect(x, boxY, 42, 20, 2, 2, 'F'); pdf.setFontSize(7.5); pdf.setTextColor(88, 106, 98); pdf.text(label, x + 3, boxY + 6); pdf.setFont('helvetica', 'bold'); pdf.setFontSize(13); pdf.setTextColor(30, 57, 44); pdf.text(value, x + 3, boxY + 14); }); y = boxY + 29;
   pdf.addImage(await mapPng(run), 'PNG', 16, y, 178, 133.5); y += 141;
-  text('Legenda kedalaman: biru muda 0-0,25 m; biru 0,25-0,50 m; biru tua 0,50-1 m, 1-2 m dan >2 m. Abu-abu = NoData. Bangunan putih/biru; intervensi kuning.', 8);
+  text('Legenda kedalaman: biru muda 0-0,25 m; biru 0,25-0,50 m; biru tua 0,50-1 m, 1-2 m dan >2 m. Abu-abu = NoData. Atap bangunan oranye; intervensi kuning.', 8);
   text(`W=${(run.input.waterLevelMm / 1000).toFixed(2)} m absolut; penurunan tanah=${(run.input.subsidenceMm / 1000).toFixed(2)} m kumulatif. Intervensi aktif=${run.input.interventions.filter(i => i.enabled).length}. Datum: ${DEMO.verticalDatum}.`, 9);
   if (comparison?.run) {
     const b = comparison.run; pdf.addPage(); pageHeader(); y = 40; text('Perbandingan skenario A / B', 18);

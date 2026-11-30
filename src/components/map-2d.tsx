@@ -1,5 +1,6 @@
 'use client';
 import { ACTIVE_DATASET as DATA } from '@/lib/dataset';
+import style from '../../assets/blender/eretan-style.json';
 import { interventionCells } from '@/lib/simulation/engine';
 import type { Layers, Point, SimulationOutput, Intervention } from '@/lib/types';
 
@@ -21,7 +22,7 @@ export function Map2D({run,layers,interventions=[],zoom=1,selectedAsset,onSelect
     <defs><pattern id={compact?'unknown-small':'unknown-pattern'} width="9" height="9" patternUnits="userSpaceOnUse"><path d="M-2 2L2-2M0 9L9 0M7 11L11 7" stroke="#8b9aa6" strokeWidth="1"/></pattern></defs>
     <rect x={vx} y={vy} width={viewW} height={viewH} fill="#83c6e2"/>
     {DATA.domain.map((cell,i)=>cell===2?null:<rect key={i} x={i%DATA.width*size} y={Math.floor(i/DATA.width)*size} width={size+.1} height={size+.1} fill={cell===3?`url(#${compact?'unknown-small':'unknown-pattern'})`:layers.elevation?`hsl(${165-DATA.elevations[i]/90},35%,72%)`:terrainColor(run?.effectiveElevation[i]??DATA.elevations[i],i)} stroke={layers.grid?'#8ba5a455':'none'} strokeWidth=".5"/>)}
-    {(DATA.roads??[]).map(road=><polyline key={road.id} points={road.points.map(p=>p.join(',')).join(' ')} fill="none" stroke="#b2bfd0" strokeWidth={road.widthM??3}/>) }
+    {(DATA.roads??[]).map(road=>{const points=road.points.map(p=>p.join(',')).join(' '),width=road.widthM??style.roadWidthsM[road.classification as keyof typeof style.roadWidthsM]??3.5;return <g key={road.id}><polyline points={points} fill="none" stroke={style.roadEdge} strokeWidth={width+.9} strokeLinejoin="round" strokeLinecap="round"/><polyline points={points} fill="none" stroke={style.road} strokeWidth={width} strokeLinejoin="round" strokeLinecap="round"/></g>;}) }
     {layers.inundation&&run&&DATA.domain.map((cell,i)=>{
       if(cell!==1)return null;let color=run.mask[i]===2?depthColor(run.depth[i]):null;
       if(difference&&comparison){const a=run.mask[i]===2,b=comparison.mask[i]===2;color=a&&b?'#288eaf':!a&&b?'#df81a7':a&&!b?'#55d6ac':null;}
@@ -33,7 +34,7 @@ export function Map2D({run,layers,interventions=[],zoom=1,selectedAsset,onSelect
       if(!(asset.isPublicFacility?layers.facilities:layers.buildings))return null;const wet=exposed.get(asset.id)==='exposed';
       return <g key={asset.id} role={onSelect&&!onPoint?'button':undefined} tabIndex={onSelect&&!onPoint?0:undefined} aria-label={onSelect?`${asset.name}, ${wet?'terpapar dalam skenario':'belum terpapar dalam skenario'}`:undefined} onClick={event=>{if(onPoint)return;event.stopPropagation();onSelect?.(asset.id);}} onKeyDown={event=>{if(event.key==='Enter'||event.key===' '){event.preventDefault();onSelect?.(asset.id);}}} className="map-asset">
         {selectedAsset===asset.id&&<circle cx={asset.x} cy={asset.y} r="12" fill="#2563eb33" stroke="#2563eb"/>}
-        <polygon points={asset.footprint?.map(p=>p.join(',')).join(' ')} fill={wet?'#e98a91':asset.isPublicFacility?'#3677e6':'#e5effb'} stroke="#537ca8" strokeWidth=".5"/>
+        <polygon points={asset.footprint?.map(p=>p.join(',')).join(' ')} fill={wet?'#e98a91':asset.isPublicFacility?'#b75730':'#db8047'} stroke="#98654b" strokeWidth=".5"/>
         {wet&&!compact&&<circle cx={asset.x} cy={asset.y-6} r="2" fill="#e43e49"/>}
       </g>;
     })}

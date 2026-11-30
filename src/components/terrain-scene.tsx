@@ -4,14 +4,15 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { ACTIVE_DATASET as DEMO, ACTIVE_BASELINE_INPUT as BASELINE_INPUT, visualHeight } from '@/lib/dataset';
 import { simulate, interventionCells } from '@/lib/simulation/engine';
-import { disposeOwned, loadAssetLibrary, type AssetLibrary } from '@/lib/scene-assets';
+import { disposeOwned, loadAssetLibrary, loadEretanSettlement, type AssetLibrary } from '@/lib/scene-assets';
 import { floodVolume, alertElevation } from '@/lib/flood-volume';
 import { leveeWaterContacts, leveeBaseElevation } from '@/lib/levee-contact';
 import { SceneBatches, pickedAssetId } from '@/lib/scene-batches';
 import { fitDistrict } from '@/lib/scene-framing';
 import { ResolutionBudget, QUALITY_LABELS, type RenderQuality } from '@/lib/render-quality';
 import { unknownRegions, unknownMaskHeight, type UnknownRegion } from '@/lib/unknown-area';
-import { createRealBuildings, clipSegment } from '@/lib/real-scene';
+import { createRealBuildings } from '@/lib/real-scene';
+import { createRealRoadGeometry } from '@/lib/real-roads';
 import type { Intervention, Layers, Point, ScenarioInput, SimulationRun, SimulationOutput } from '@/lib/types';
 
 const EXAGGERATION = 1;
@@ -99,8 +100,7 @@ export default function TerrainScene(props:Props){
     const world=new THREE.Group();scene.add(world);
     const initialInput=latest.current.previewInput??latest.current.run?.input??BASELINE_INPUT,initial=simulate(DEMO,initialInput);
     let currentElevation=initial.effectiveElevation;
-    let realBuildings=DEMO.mode==='real'?createRealBuildings(DEMO,currentElevation):null;
-    if(realBuildings)world.add(realBuildings.group);
+    let buildingSource:THREE.Group|null=null,realBuildings:ReturnType<typeof createRealBuildings>|null=null;
     renderer.domElement.dataset.datasetMode=DEMO.mode;renderer.domElement.dataset.buildingCount=String(DEMO.assets.length);
     let missingRegions=unknownRegions(DEMO,currentElevation),lastUnknownPosition='',lastUnknownAnchor:HTMLDivElement|null=null;
     const unknownProjection=new THREE.Vector3();
@@ -162,15 +162,9 @@ export default function TerrainScene(props:Props){
     const rebuildRoads=()=>{
       disposeOwned(roads);roads.clear();
       if(DEMO.mode==='real'){
-        const pieces:{x:number;y:number;length:number;angle:number;width:number}[]=[];
-        for(const road of DEMO.roads??[])for(let i=1;i<road.points.length;i++){
-          const segment=clipSegment(road.points[i-1],road.points[i],MAP_W,MAP_H);if(!segment)continue;
-          const[a,b]=segment,dx=b[0]-a[0],dy=b[1]-a[1],length=Math.hypot(dx,dy);if(length<.1)continue;
-          const count=Math.max(1,Math.ceil(length/CELL)),width=road.widthM??(/footway|path|steps/.test(road.classification)?1.5:/primary|secondary/.test(road.classification)?7:3.5);
-          for(let j=0;j<count;j++)pieces.push({x:a[0]+dx*(j+.5)/count,y:a[1]+dy*(j+.5)/count,length:length/count+.1,angle:-Math.atan2(dy,dx),width});
-        }
-        if(pieces.length){const mesh=new THREE.InstancedMesh(new THREE.BoxGeometry(1,1,1),new THREE.MeshStandardMaterial({color:'#b6c3d3',roughness:1}),pieces.length),matrix=new THREE.Matrix4();
-          pieces.forEach((piece,i)=>{matrix.compose(new THREE.Vector3(piece.x-HALF_W,pointHeight(piece.x,piece.y)+.1,piece.y-HALF_H),new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,1,0),piece.angle),new THREE.Vector3(piece.length,.12,piece.width));mesh.setMatrixAt(i,matrix);});mesh.receiveShadow=true;roads.add(mesh);}
+        const {geometry}=createRealRoadGeometry(DEMO,currentElevation);
+        const mesh=new THREE.Mesh(geometry,new THREE.MeshStandardMaterial({vertexColors:true,roughness:1,side:THREE.DoubleSide}));mesh.receiveShadow=true;roads.add(mesh);
+        renderer.domElement.dataset.roadPatches=String(geometry.userData.patches);
         return;
       }
       const materials=[new THREE.MeshStandardMaterial({color:'#a6b2c0',roughness:1}),new THREE.MeshStandardMaterial({color:'#e0e8ed',roughness:1}),new THREE.MeshStandardMaterial({color:'#f8fbff'})];
@@ -255,7 +249,7 @@ export default function TerrainScene(props:Props){
       currentElevation=result.effectiveElevation;
       if(terrainChanged||terrainColor!==latest.current.layers.elevation){ground.geometry.dispose();ground.geometry=terrainGeometry(currentElevation,latest.current.layers.elevation);terrainColor=latest.current.layers.elevation;}
       if(terrainChanged){missingRegions=unknownRegions(DEMO,currentElevation);unknown.geometry.dispose();unknown.geometry=unknownGeometry(missingRegions);}
-      if(terrainChanged&&realBuildings){world.remove(realBuildings.group);disposeOwned(realBuildings.group);realBuildings=createRealBuildings(DEMO,currentElevation);world.add(realBuildings.group);}
+      if(terrainChanged&&realBuildings&&buildingSource){world.remove(realBuildings.group);disposeOwned(realBuildings.group);realBuildings=createRealBuildings(DEMO,currentElevation,buildingSource);world.add(realBuildings.group);}
       if(realBuildings)for(const mesh of realBuildings.group.children)mesh.visible=mesh.userData.facility?latest.current.layers.facilities:latest.current.layers.buildings;
       vegetationBatch.group.visible=latest.current.layers.vegetation;
       liveInput=input;waterFrom=level;targetLevel=input.waterLevelMm/1000*EXAGGERATION;transitionStart=performance.now();
@@ -328,7 +322,7 @@ export default function TerrainScene(props:Props){
         if(position!==lastUnknownPosition||anchor!==lastUnknownAnchor){anchor.style.transform=position;lastUnknownPosition=position;lastUnknownAnchor=anchor;}
       }
       if(time-sampleStart>=1000){
-        const continuous=motion&&renderedFrames>1,fpsValue=continuous?Math.round(renderedFrames*1000/(time-sampleStart)):null;
+        const continuous=motion,fpsValue=motion?Math.round(renderedFrames*1000/(time-sampleStart)):null;
         setFps(fpsValue);renderer.domElement.dataset.fps=fpsValue===null?'paused':String(fpsValue);
         renderer.domElement.dataset.drawCalls=String(renderer.info.render.calls);renderer.domElement.dataset.triangles=String(renderer.info.render.triangles);
         renderer.domElement.dataset.pixelRatio=budget.ratio.toFixed(2);renderer.domElement.dataset.quality=budget.quality;
@@ -353,11 +347,12 @@ export default function TerrainScene(props:Props){
     const pointerLeave=()=>{hoverLine.visible=false;handle.dirty=true;};
     const lost=(event:Event)=>{event.preventDefault();latest.current.onUnavailable();};renderer.domElement.addEventListener('pointerdown',pointerDown);renderer.domElement.addEventListener('click',click);renderer.domElement.addEventListener('pointermove',pointerMove);renderer.domElement.addEventListener('pointerleave',pointerLeave);renderer.domElement.addEventListener('webglcontextlost',lost);
     handle.setView();handle.draw();
-    // Real buildings are already merged from source footprints. Load only the
-    // virtual levee kit (and mapped trees, when available), not demo structures.
+    // Two Blender-authored settlement meshes retain source feature IDs and
+    // deform only when terrain changes; the moving water never rebuilds them.
     const required=DEMO.mode==='real'?['levee_straight',...(DEMO.trees?.length?['tree_01']:[])]:undefined;
-    setStatus('loading');void loadAssetLibrary(required).then(library=>{
+    setStatus('loading');void Promise.all([loadAssetLibrary(required),DEMO.mode==='real'?loadEretanSettlement():Promise.resolve(null)]).then(([library,settlement])=>{
       if(disposed)return;lib=library;
+      if(settlement){buildingSource=settlement;realBuildings=createRealBuildings(DEMO,currentElevation,settlement);world.add(realBuildings.group);renderer.domElement.dataset.buildingStyle=String(settlement.userData.styleVersion);}
       if(DEMO.mode==='synthetic'){
         DEMO.assets.forEach((asset,i)=>addAsset(asset.category==='health'?'clinic':asset.category==='school'?'school':asset.category==='residential'?i%7===0?'stilt_house':`house_0${i%3+1}`:'stilt_house',asset.x,asset.y,asset.category==='school'?.95:1.05,buildings,asset.id));
         library.placement.vegetation.forEach(item=>addAsset(item.asset,item.x,item.y,item.scale,vegetation,undefined,item.rotation));library.placement.infrastructure.forEach(item=>addAsset(item.asset,item.x,item.asset==='bridge'?87:item.y,item.scale,infrastructure,undefined,item.rotation));

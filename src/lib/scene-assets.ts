@@ -4,6 +4,15 @@ export interface AssetManifest { version: string; assets: { id: string; url: str
 export interface Placement { vegetation: { asset: string; x: number; y: number; scale: number; rotation: number }[]; infrastructure: { asset: string; x: number; y: number; scale: number; rotation: number }[] }
 export interface AssetLibrary { models: Map<string, THREE.Group>; manifest: AssetManifest; placement: Placement }
 const pending = new Map<string,Promise<AssetLibrary>>();
+let settlement:Promise<THREE.Group>|null=null;
+export function loadEretanSettlement():Promise<THREE.Group>{
+  settlement??=(async()=>{
+    const response=await fetch('/models/eretan/settlement-v1.glb',{cache:'no-cache',signal:AbortSignal.timeout(35000)});
+    if(!response.ok)throw new Error('Model kawasan Eretan belum dapat dimuat.');
+    const gltf=await new GLTFLoader().parseAsync(await response.arrayBuffer(),'');return gltf.scene;
+  })().catch(error=>{settlement=null;throw error;});
+  return settlement;
+}
 /** Bounded shared kit: geometry and materials survive route changes. */
 export function loadAssetLibrary(requiredIds?: string[]): Promise<AssetLibrary> {
   const key=requiredIds?[...requiredIds].sort().join(','):'all';

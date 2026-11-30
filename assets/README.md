@@ -1,6 +1,24 @@
 # Pipeline aset TERRA
 
-**Status kawasan nyata:** renderer Eretan membuat geometri bangunan dari footprint OpenStreetMap di `src/lib/real-scene.ts`. Footprint tidak diperbesar atau dipindah. Tinggi yang tidak tersedia ditampilkan sebagai ilustrasi. Scene native 40 bangunan, placement, kolam dan jalan prosedural di folder ini adalah arsip demo sintetis; tidak dipakai sebagai posisi infrastruktur Eretan. Library GLB tetap dipakai untuk intervensi virtual dan aset yang mempunyai posisi sumber.
+**Kawasan Eretan aktif:** `blender/terra_eretan_lowpoly.blend` memuat 1.527 footprint OSM dengan rumah low-poly, atap pelana terakota, pintu/jendela sederhana, dan jalan sumber. Atap, warna, fasad, serta tinggi yang tidak tercatat adalah ilustrasi desain. Scene native 40 bangunan dan placement lama tetap menjadi arsip demo sintetis.
+
+## Rumah dan jalan Eretan
+
+```powershell
+npm run assets:eretan -- --render
+```
+
+Set `BLENDER_PATH` jika Blender berada di lokasi lain. Pipeline menyiapkan geometri jalan TypeScript, menjalankan Blender pada proses background terpisah, menyimpan `.blend`, mengekspor GLB dan memadatkan buffer. Tidak mengubah scene Blender yang sedang dibuka pengguna.
+
+- `scripts/blender/generate_eretan.py` membangun dinding sesuai footprint, atap pelana yang dipotong mengikuti poligon, serta fasad tanpa tekstur atau interior.
+- `blender/eretan-style.json` menjadi palet/profil desain bersama Blender dan renderer jalan.
+- `../public/models/eretan/settlement-v1.glb` berisi dua mesh, sekitar 67 ribu segitiga untuk seluruh kawasan (rata-rata 44 per bangunan), berukuran sekitar 3,5 MiB. Posisi tidak dikuantisasi; normal/warna/ID dipadatkan dan vertex identik dipakai ulang. Tidak memerlukan decoder eksternal.
+- `_TERRA_META` menyimpan indeks bangunan dan referensi tanah. Renderer mempertahankan picking per bangunan dan menyesuaikan geometri terhadap skenario penurunan/peninggian, tanpa membangun ulang mesh setiap frame air.
+- `src/lib/real-roads.ts` membuat satu mesh jalan dengan bahu, sambungan tikungan dan marka jalan utama. Poligon jalan dipotong tepat pada batas sel elevasi, sehingga ujung segmen tidak tertutup tanah tetangga. Ketinggian jalan memakai DSM sumber, termasuk sel pesisir; dasar laut ilustratif −2 m tidak dipakai sebagai elevasi jalan.
+- Posisi/jalur sumber dipertahankan. Lebar jalan tanpa atribut sumber memakai lebar tampilan berdasarkan kelas jalan, bukan hasil pengukuran. Tidak menambah sambungan rute yang tidak tercatat.
+- Preview: `renders/eretan-lowpoly-detail.png`. Native `.blend` juga memuat jalan serta terrain untuk pemeriksaan di Blender; GLB website hanya mengekspor dua mesh bangunan.
+
+Lisensi data geografis tetap mengikuti `../public/data/eretan/LICENSE.md`; desain dan generator asli TERRA memakai lisensi kode proyek.
 
 Generator ini benar-benar dijalankan menggunakan **Blender 5.3.0** (`D:\blender.exe`, build `02f0899d78e3`). Semua model dibuat dari geometri prosedural asli; gambar referensi pengguna menjadi acuan gaya, bukan tekstur yang ditempel pada model.
 

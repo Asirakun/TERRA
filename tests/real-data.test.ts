@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import * as THREE from 'three';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import proj4 from 'proj4';
 import { ACTIVE_DATASET as data, ACTIVE_BASELINE_INPUT as baseline, DEMO, datasetById, regionLevee } from '../src/lib/dataset';
 import { createRealBuildings, clipSegment } from '../src/lib/real-scene';
@@ -45,14 +46,24 @@ test('scenario results retain unknown coastal assets and compare mitigations at 
   assert.ok(high.exposure.every(item=>item.status!=='unknown'||item.depthMm===null));
 });
 
-test('two merged real-building meshes retain all source IDs and raycast an actual roof',()=>{
-  const scene=createRealBuildings(data,data.elevations); scene.group.updateMatrixWorld(true);
+test('two merged Blender building meshes retain every source ID, ridge height and roof picking',async()=>{
+  const bytes=await readFile('public/models/eretan/settlement-v1.glb');
+  const source=(await new GLTFLoader().parseAsync(bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength),'')).scene;
+  const scene=createRealBuildings(data,data.elevations,source); scene.group.updateMatrixWorld(true);
   assert.equal(scene.group.children.length,2);
   const ids=new Set(scene.group.children.flatMap(mesh=>mesh.userData.assetIdsByFace));
   assert.equal(ids.size,data.assets.length);
   const asset=data.assets.find(a=>a.x>200&&a.x<700&&a.y>300&&a.y<600&&pointInPolygon([a.x,a.y],a.footprint!))!;
   const hit=new THREE.Raycaster(new THREE.Vector3(asset.x-480,100,asset.y-360),new THREE.Vector3(0,-1,0)).intersectObject(scene.group,true)[0];
   assert.equal(pickedAssetId(hit),asset.id); assert.ok(scene.roofs.get(asset.id)!>0);
+  for(const a of data.assets){
+    const cells=[[a.x,a.y],...a.footprint!].map(([x,y])=>Math.min(data.height-1,Math.max(0,Math.floor(y/30)))*data.width+Math.min(data.width-1,Math.max(0,Math.floor(x/30))));
+    const peak=Math.max(...cells.map(i=>data.elevations[i]/1000))+(a.heightM??a.visualHeightM??3);
+    assert.ok(Math.abs(scene.roofs.get(a.id)!-peak)<.002,`Roof height mismatch: ${a.source!.featureId}`);
+  }
+  const lowered=createRealBuildings(data,data.elevations.map(v=>v-500),source);
+  for(const a of data.assets)assert.ok(Math.abs(scene.roofs.get(a.id)!-lowered.roofs.get(a.id)!-.5)<.002);
+  for(const child of lowered.group.children){const mesh=child as THREE.Mesh;mesh.geometry.dispose();(mesh.material as THREE.Material).dispose();}
   for(const child of scene.group.children){const mesh=child as THREE.Mesh;mesh.geometry.dispose();(mesh.material as THREE.Material).dispose();}
 });
 

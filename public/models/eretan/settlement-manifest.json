@@ -1,0 +1,24 @@
+{
+  "blender": "5.3.0",
+  "datasetId": "d7d97200-84e4-4d8b-9919-32c2400d1002",
+  "datasetChecksum": "2b7d8b997d1f5a4e0cefaf00ef838c293106d2d9295c94066aa00fa3e6e6170c",
+  "style": "eretan-terracotta-v1",
+  "buildings": 1527,
+  "meshes": [
+    {
+      "name": "Eretan_Houses",
+      "triangles": 66887,
+      "vertices": 200661
+    },
+    {
+      "name": "Eretan_Facilities",
+      "triangles": 175,
+      "vertices": 525
+    }
+  ],
+  "bytes": 3635320,
+  "sha256": "f5ff244db99ae60ad45592452e006f2bbce119d92ef9b7de4dd654dc0468f9c1",
+  "vertices": 117868,
+  "positionQuantization": false,
+  "packing": "indexed, normalized byte normals/colors, uint16 feature IDs"
+}
