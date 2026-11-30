@@ -24,6 +24,14 @@ npm run cloud:seed
 
 Hasil publik: `dataset.json`, `sources.json`, `bmkg-snapshot.json`, `assembly-points.json`; salinan dataset untuk bundling ada di `src/lib/data/eretan.ts`. `public/data/manifest.json` memuat hash kanonis dan hasil regresi. Unit test membandingkan kedua salinan dataset dan hash manifest. Atribusi terlihat pada peta dan laporan.
 
+## Terrain dan lingkungan Blender
+
+Scene `assets/blender/terra_eretan_world.blend` memakai garis pantai OSM way/231992630 versi 30 dan DSM Copernicus. Tanah menggunakan vertex bersama dan normal halus, dengan spasi tampilan 10 m di area kajian dan konteks 60 m. Interpolasi, warna rumput/pasir, peralihan pantai dan dasar laut dangkal adalah desain visual, bukan pengukuran baru. Jalan disubdivisi pada kisi tampilan agar tetap menempel pada permukaan; koordinat garis sumber tidak dipindah.
+
+230 pohon/kelapa, 81 tiang listrik, dan 49 rentang kabel merupakan ilustrasi tata lingkungan. Posisi dibuat secara deterministik, menghindari footprint rumah, badan jalan dan laut terpetakan. Seluruh penempatan mencantumkan `provenance: illustrative`. Objek tersebut tidak masuk inventaris bangunan/fasilitas atau perhitungan prioritas. Data inventaris vegetasi dan jaringan listrik terukur belum tersedia.
+
+Sumber geospasial, geometri GLB, hash aset dan penempatan dapat diperiksa di `public/models/eretan-world/`. `npm run assets:world` membangun ulang native scene dan kit menggunakan snapshot yang disertakan. Native Blender memakai Z-up; ekspor web memakai Y-up. Skala elevasi 1:1 dan grid analisis tetap 30 m.
+
 ## Data yang belum tersedia
 
 - DTM survei lokal dan validasi lapangan: elevasi aktif adalah DSM, termasuk vegetasi dan bangunan.

@@ -12,17 +12,17 @@ Renderer menargetkan 60 FPS. Kecepatan aktual bergantung pada GPU, resolusi laya
 - Mode otomatis menurunkan rasio pixel setelah dua interval lambat dan menaikkannya setelah sepuluh interval stabil. Penurunan dibatasi sampai 0,75; kenaikan dibatasi rasio perangkat atau 1,5. Pada rasio di bawah 1, bayangan dinonaktifkan. Mode ringan memakai rasio paling tinggi 1 dan tanpa bayangan. Kualitas hanya memengaruhi render, bukan DEM, mask, atau metrik.
 - Status jeda diperbarui tanpa menunggu GPU. FPS rendah tetap ditampilkan sebagai angka saat animasi aktif. Ringkasan performa ditulis paling sering sekali per detik untuk menghindari pembaruan DOM setiap frame. Geometri/material GLB dipakai ulang antarrute; buffer instance dilepas saat scene dibongkar.
 
-Pada dataset Eretan, 1.527 rumah Blender low-poly ber-atap pelana oranye digabung menjadi dua mesh: bangunan umum dan fasilitas. Seluruh rumah memakai 67.062 segitiga (rata-rata sekitar 44 per bangunan). Jalan sumber menjadi satu mesh dengan bahu, sambungan dan marka, dipotong tepat pada batas sel tanah. Tinggi jalan mengikuti DSM sumber, termasuk sel pesisir, sehingga tidak turun ke dasar laut ilustratif. Library lengkap 18 GLB tetap tersedia sebagai aset pengembangan; runtime memuat settlement sekitar 3,5 MiB dan modul tanggul sekitar 17 KB.
+Pada dataset Eretan, 1.527 rumah Blender ber-atap pelana oranye digabung menjadi dua mesh: bangunan umum dan fasilitas. Seluruh rumah memakai 67.062 segitiga (rata-rata sekitar 44 per bangunan). Terrain Blender dengan normal halus memakai 64.896 segitiga; kit pohon, kelapa dan tiang memakai instancing. Terdapat 230 pohon/kelapa dan 81 tiang dengan 49 rentang kabel yang digambar sebagai satu batch garis. Jalan sumber menjadi satu mesh dengan bahu, sambungan dan marka, dipotong pada kisi tampilan 10 m agar mengikuti terrain. Runtime memuat settlement sekitar 3,5 MiB, kit lingkungan sekitar 1,66 MiB dan modul tanggul sekitar 17 KB. Library lama tetap tersedia sebagai arsip pengembangan.
 
 Pengukuran 30 November 2026 menggunakan Chrome 158 headless, Intel UHD Graphics melalui Direct3D11, viewport 1440 × 1000, skenario dasar Eretan dan rasio pixel 1 menghasilkan:
 
 | Kualitas | Minimum | Median | Maksimum | Panggilan gambar/frame |
 | --- | --- | --- | --- | --- |
-| Otomatis | 60 FPS | 60 FPS | 60 FPS | 8 |
-| Detail | 60 FPS | 60 FPS | 60 FPS | 8 |
-| Ringan | 60 FPS | 60 FPS | 60 FPS | 8 |
+| Otomatis | 55 FPS | 58 FPS | 60 FPS | 11 |
+| Detail | 60 FPS | 60 FPS | 60 FPS | 11 |
+| Ringan | 60 FPS | 60 FPS | 60 FPS | 11 |
 
-Masing-masing kualitas diukur dalam lima interval setelah pemanasan pada skenario dasar dengan gelombang aktif. Terdapat 75.277 segitiga pada frame dasar. Tidak ditemukan error JavaScript. Pengukuran singkat ini tidak mencakup seluruh interaksi, resolusi tinggi, atau perangkat lain; kemampuan 60 FPS tetap perlu diperiksa pada perangkat demonstrasi.
+Masing-masing kualitas diukur dalam lima interval setelah pemanasan pada skenario dasar dengan gelombang aktif dan zoom awal 1,25. Terdapat 213.715 segitiga pada frame dasar. Tidak ditemukan error JavaScript. Variasi antarinterval juga dipengaruhi beban perangkat; mode Detail yang lebih tinggi pada sampel ini bukan bukti bahwa Detail selalu lebih cepat. Pengukuran singkat ini tidak mencakup seluruh interaksi, resolusi tinggi, atau perangkat lain; kemampuan 60 FPS tetap perlu diperiksa pada perangkat demonstrasi.
 
 ## Mengukur pada perangkat sendiri
 

@@ -15,7 +15,7 @@ test('real sources show forecast fallback, datum separation and dated BPBD recor
   await expect(page.getByRole('region',{name:'Titik kumpul tercatat BPBD',exact:true})).toContainText('2022');
   await page.screenshot({path:'test-results/eretan-sources.png',fullPage:true});
   await page.setViewportSize({width:390,height:844});
-  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+  await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
   await page.goto('/methodology/');
   await expect(page.getByRole('heading',{name:'Mengapa pasut BMKG tidak langsung menaikkan air di peta?',exact:true})).toBeVisible();
   await expect(page.getByText('Data geografis nyata dipakai untuk menguji skenario muka air, bukan untuk menyatakan kondisi banjir saat ini.',{exact:true})).toBeVisible();

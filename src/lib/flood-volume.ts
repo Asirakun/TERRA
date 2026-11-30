@@ -14,10 +14,10 @@ export interface FloodVolumeData {
  * Geometry is in true metres. Top vertices are moved to the current water level
  * by the shader; bed vertices remain anchored to the effective DEM.
  */
-export function floodVolume(dataset: Dataset, mask: number[], elevations: number[], showLandWater = true, contacts: WaterContactPatch[] = []): FloodVolumeData {
+export function floodVolume(dataset: Dataset, mask: number[], elevations: number[], showLandWater = true, contacts: WaterContactPatch[] = [],includeSea=true): FloodVolumeData {
   const { width, height, cellSizeM: size } = dataset;
   const output: FloodVolumeData = { positions: [], ground: [], top: [], face: [], wetCells: 0, contactPatches: showLandWater?contacts.length:0 };
-  const wet = (i: number) => i >= 0 && i < width * height && (dataset.domain[i] === 2 || (showLandWater && dataset.domain[i] === 1 && mask[i] === 2));
+  const wet = (i: number) => i >= 0 && i < width * height && ((includeSea&&dataset.domain[i] === 2) || (showLandWater && dataset.domain[i] === 1 && mask[i] === 2));
   // Copernicus ocean pixels are flattened to zero, not measured bathymetry.
   // A shallow graphical sea base closes the 3D water volume without inventing
   // a bathymetric value in the dataset or in any land-depth calculation.

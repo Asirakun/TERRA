@@ -16,19 +16,20 @@ export function clipRoadPolygon(points:Point[],axis:0|1,bound:number,keepGreater
   }return out;
 }
 
-export function createRealRoadGeometry(data:Dataset,elevations:number[]){
+export function createRealRoadGeometry(data:Dataset,elevations:number[],displayHeight?:(x:number,y:number)=>number){
   const positions:number[]=[],colors:number[]=[],cells:number[]=[],heights:number[]=[];
   const size=data.cellSizeM,width=data.width*size,height=data.height*size;
+  const subdivision=displayHeight?3:1,tile=size/subdivision;
   let patches=0;
   const color=new THREE.Color();
   const patch=(polygon:Point[],hex:string,lift:number)=>{
-    const x0=Math.max(0,Math.floor(Math.min(...polygon.map(p=>p[0]))/size)),x1=Math.min(data.width-1,Math.floor(Math.max(...polygon.map(p=>p[0]))/size));
-    const y0=Math.max(0,Math.floor(Math.min(...polygon.map(p=>p[1]))/size)),y1=Math.min(data.height-1,Math.floor(Math.max(...polygon.map(p=>p[1]))/size));
+    const x0=Math.max(0,Math.floor(Math.min(...polygon.map(p=>p[0]))/tile)),x1=Math.min(data.width*subdivision-1,Math.floor(Math.max(...polygon.map(p=>p[0]))/tile));
+    const y0=Math.max(0,Math.floor(Math.min(...polygon.map(p=>p[1]))/tile)),y1=Math.min(data.height*subdivision-1,Math.floor(Math.max(...polygon.map(p=>p[1]))/tile));
     color.set(hex);
     for(let r=y0;r<=y1;r++)for(let c=x0;c<=x1;c++){
-      const index=r*data.width+c;if(data.domain[index]===3)continue;
+      const index=Math.floor(r/subdivision)*data.width+Math.floor(c/subdivision);if(data.domain[index]===3)continue;
       let clipped=polygon;
-      for(const [axis,bound,greater]of [[0,c*size,true],[0,(c+1)*size,false],[1,r*size,true],[1,(r+1)*size,false]] as const)clipped=clipRoadPolygon(clipped,axis,bound,greater);
+      for(const [axis,bound,greater]of [[0,c*tile,true],[0,(c+1)*tile,false],[1,r*tile,true],[1,(r+1)*tile,false]] as const)clipped=clipRoadPolygon(clipped,axis,bound,greater);
       if(clipped.length<3)continue;
       // A mapped road follows source DSM, including a coastal cell whose
       // centre is classified as sea. The -2 m seabed is a water illustration,
@@ -39,7 +40,7 @@ export function createRealRoadGeometry(data:Dataset,elevations:number[]){
         const [a,b,d]=[clipped[0],clipped[i],clipped[i+1]];
         if(Math.abs((b[0]-a[0])*(d[1]-a[1])-(b[1]-a[1])*(d[0]-a[0]))<1e-8)continue;
         const signed=(b[0]-a[0])*(d[1]-a[1])-(b[1]-a[1])*(d[0]-a[0]);
-        for(const p of signed>0?[a,d,b]:[a,b,d]){positions.push(p[0]-width/2,y,p[1]-height/2);colors.push(color.r,color.g,color.b);cells.push(index);heights.push(lift);}
+        for(const p of signed>0?[a,d,b]:[a,b,d]){const sampled=displayHeight?.(p[0],p[1]);const roadY=sampled===undefined?y:(sampled<-.15?Math.max(sampled,base):sampled)+lift;positions.push(p[0]-width/2,roadY,p[1]-height/2);colors.push(color.r,color.g,color.b);cells.push(index);heights.push(lift);}
       }patches++;
     }
   };

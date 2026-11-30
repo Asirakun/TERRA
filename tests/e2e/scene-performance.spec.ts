@@ -6,13 +6,16 @@ test('real geometry retains quality, layer visibility and measured rendering cou
   await page.goto('/'); const canvas = page.locator('canvas');
   await expect(canvas).toHaveAttribute('data-scene-ready', 'true', { timeout: 45000 });
   await expect(canvas).toHaveAttribute('data-models-loaded','1');
-  expect(models.sort()).toEqual(['levee_straight.glb','settlement-v1.glb'].sort());
+  expect(models.sort()).toEqual(['levee_straight.glb','settlement-v1.glb','terrain.glb','tree.glb','palm.glb','pole.glb'].sort());
+  await expect(canvas).toHaveAttribute('data-terrain-style','blender-coastal-world');
+  await expect(canvas).toHaveAttribute('data-tree-count','230');
+  await expect(canvas).toHaveAttribute('data-pole-count','81');
   await expect(canvas).toHaveAttribute('data-building-style','eretan-terracotta-v1');
   expect(Number(await canvas.getAttribute('data-road-patches'))).toBeGreaterThan(100);
   await expect(canvas).toHaveAttribute('data-target-fps', '60');
   await expect.poll(async () => Number(await canvas.getAttribute('data-draw-calls'))).toBeGreaterThan(0);
   await expect.poll(async () => Number(await canvas.getAttribute('data-draw-calls'))).toBeLessThan(20);
-  expect(Number(await canvas.getAttribute('data-triangles'))).toBeLessThan(100000);
+  expect(Number(await canvas.getAttribute('data-triangles'))).toBeLessThan(240000);
   // CI uses SwiftShader: assert actual measurements, never a hardware FPS claim.
   await expect(canvas).toHaveAttribute('data-fps',/^\d+$/);
   await page.getByRole('combobox', { name: 'Kualitas tampilan peta', exact: true }).selectOption('light');

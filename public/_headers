@@ -13,5 +13,8 @@
 /models/eretan/*
   Cache-Control: public, max-age=0, must-revalidate
 
+/models/eretan-world/*
+  Cache-Control: public, max-age=0, must-revalidate
+
 /data/*
   Cache-Control: public, max-age=0, must-revalidate

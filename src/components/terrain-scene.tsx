@@ -13,12 +13,14 @@ import { ResolutionBudget, QUALITY_LABELS, type RenderQuality } from '@/lib/rend
 import { unknownRegions, unknownMaskHeight, type UnknownRegion } from '@/lib/unknown-area';
 import { createRealBuildings } from '@/lib/real-scene';
 import { createRealRoadGeometry } from '@/lib/real-roads';
+import {loadCoastalWorld,cloneWorldGround,type WorldLibrary} from '@/lib/world-assets';
+import {worldHeight,shoreDistance,worldOceanGeometry,utilityWireGeometry} from '@/lib/coastal-world';
 import type { Intervention, Layers, Point, ScenarioInput, SimulationRun, SimulationOutput } from '@/lib/types';
 
 const EXAGGERATION = 1;
 const COLS=DEMO.width,ROWS=DEMO.height,CELL=DEMO.cellSizeM,MAP_W=COLS*CELL,MAP_H=ROWS*CELL,HALF_W=MAP_W/2,HALF_H=MAP_H/2,RADIUS=Math.max(MAP_W,MAP_H)/320;
 const UNKNOWN_AREA_M2=DEMO.domain.filter(value=>value===3).length*DEMO.cellSizeM**2;
-type Props = { run: SimulationRun | null; previewInput?: ScenarioInput; layers: Layers; interventions: Intervention[]; zoom: number; cameraReset: number; selectedAsset: string | null; onSelect: (id: string) => void; onUnavailable: () => void; motionEnabled?: boolean; immersive?: boolean; zoneBounds?: [number, number, number, number]; viewMode?: 'top' | 'perspective'; drawPoints?: Point[]; drawKind?: string | null; onPoint?: (point: Point) => void; quality?: RenderQuality;focusRequest?:number };
+type Props = { run: SimulationRun | null; previewInput?: ScenarioInput; layers: Layers; interventions: Intervention[]; zoom: number; cameraReset: number; selectedAsset: string | null; onSelect: (id: string) => void; onUnavailable: () => void; motionEnabled?: boolean; immersive?: boolean; zoneBounds?: [number, number, number, number]; viewMode?: 'top' | 'perspective'; drawPoints?: Point[]; drawKind?: string | null; onPoint?: (point: Point) => void; quality?: RenderQuality;focusRequest?:number;showUtilities?:boolean };
 type Handle = { dirty: boolean; controls: OrbitControls; camera: THREE.OrthographicCamera; update: () => void; select: () => void; setView: (reset?: boolean) => void; draw: () => void;focus:()=>void };
 function surfaceHeight(elevations: number[], x: number, z: number) {
   const c=Math.min(COLS-1,Math.max(0,Math.floor(x/CELL))),r=Math.min(ROWS-1,Math.max(0,Math.floor(z/CELL))),i=r*COLS+c;
@@ -44,17 +46,18 @@ function terrainGeometry(elevations: number[], elevationLayer: boolean) {
   }
   const geometry=new THREE.BufferGeometry();geometry.setAttribute('position',new THREE.Float32BufferAttribute(points,3));geometry.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));geometry.computeVertexNormals();return geometry;
 }
-function waterGeometry(mask:number[],elevations:number[],landWater:boolean,interventions:Intervention[],waterLevelMm:number){
+function waterGeometry(mask:number[],elevations:number[],landWater:boolean,interventions:Intervention[],waterLevelMm:number,world?:WorldLibrary){
   const contacts=landWater?leveeWaterContacts(DEMO,mask,elevations,interventions,waterLevelMm):[];
-  const data=floodVolume(DEMO,mask,elevations,landWater,contacts),geometry=new THREE.BufferGeometry();
-  geometry.setAttribute('position',new THREE.Float32BufferAttribute(data.positions,3));geometry.setAttribute('aGround',new THREE.Float32BufferAttribute(data.ground,1));geometry.setAttribute('aTop',new THREE.Float32BufferAttribute(data.top,1));geometry.setAttribute('aFace',new THREE.Float32BufferAttribute(data.face,1));geometry.userData.contactPatches=data.contactPatches;return geometry;
+  const data=floodVolume(DEMO,mask,elevations,landWater,contacts,!world),geometry=new THREE.BufferGeometry(),shores:number[]=[];
+  for(let i=0;i<data.ground.length;i++){const x=data.positions[i*3]+HALF_W,y=data.positions[i*3+2]+HALF_H;if(world){data.ground[i]=worldHeight(world.source,DEMO,elevations,x,y);data.positions[i*3+1]=data.ground[i];shores.push(shoreDistance(world.source,x,y));}else shores.push(0);}
+  geometry.setAttribute('position',new THREE.Float32BufferAttribute(data.positions,3));geometry.setAttribute('aGround',new THREE.Float32BufferAttribute(data.ground,1));geometry.setAttribute('aTop',new THREE.Float32BufferAttribute(data.top,1));geometry.setAttribute('aFace',new THREE.Float32BufferAttribute(data.face,1));geometry.setAttribute('aShore',new THREE.Float32BufferAttribute(shores,1));geometry.userData.contactPatches=data.contactPatches;return geometry;
 }
 function waterMaterial(){return new THREE.ShaderMaterial({transparent:false,depthWrite:true,depthTest:true,side:THREE.DoubleSide,
-  uniforms:{uTime:{value:0},uLevel:{value:.75},uWave:{value:1}},
-  vertexShader:`uniform float uTime;uniform float uLevel;uniform float uWave;attribute float aGround;attribute float aTop;attribute float aFace;varying vec2 vXZ;varying float vDepth;varying float vFace;
-  void main(){vec3 p=position;vXZ=p.xz;vFace=aFace;vDepth=uLevel-aGround;float wave=uWave*min(.018,max(0.0,vDepth)*.03)*(sin(p.x*.12+uTime*.8)+cos(p.z*.17-uTime*.6));p.y=mix(aGround,uLevel+wave,aTop);gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.0);}`,
-  fragmentShader:`uniform float uTime;varying vec2 vXZ;varying float vDepth;varying float vFace;
-  void main(){if(vDepth<=.0001)discard;float ripple=sin(vXZ.x*.23+vXZ.y*.19+uTime*.65)+sin(vXZ.y*.32-uTime*.45);float foam=smoothstep(1.75,1.98,ripple)*.24;
+  uniforms:{uTime:{value:0},uLevel:{value:.75},uWave:{value:1},uCoastClip:{value:0}},
+  vertexShader:`uniform float uTime;uniform float uLevel;uniform float uWave;attribute float aGround;attribute float aTop;attribute float aFace;attribute float aShore;varying vec2 vXZ;varying float vDepth;varying float vFace;varying float vShore;
+  void main(){vec3 p=position;vXZ=p.xz;vFace=aFace;vShore=aShore;vDepth=uLevel-aGround;float wave=uWave*min(.018,max(0.0,vDepth)*.03)*(sin(p.x*.12+uTime*.8)+cos(p.z*.17-uTime*.6));p.y=mix(aGround,uLevel+wave,aTop);gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.0);}`,
+  fragmentShader:`uniform float uTime;uniform float uCoastClip;varying vec2 vXZ;varying float vDepth;varying float vFace;varying float vShore;
+  void main(){if(vDepth<=.0001||(uCoastClip>.5&&vShore>0.0)||(uCoastClip<-.5&&vShore<0.0))discard;float ripple=sin(vXZ.x*.23+vXZ.y*.19+uTime*.65)+sin(vXZ.y*.32-uTime*.45);float foam=smoothstep(1.90,1.99,ripple)*.055;
   vec3 color=mix(vec3(.40,.76,.88),vec3(.17,.53,.73),clamp(vDepth/4.0,0.0,1.0));if(vFace<.5)color=mix(color,vec3(.94,.99,1.0),foam);else color*=.82;gl_FragColor=vec4(color,1.0);}`});}
 
 function unknownGeometry(regions:UnknownRegion[]){
@@ -100,6 +103,7 @@ export default function TerrainScene(props:Props){
     const world=new THREE.Group();scene.add(world);
     const initialInput=latest.current.previewInput??latest.current.run?.input??BASELINE_INPUT,initial=simulate(DEMO,initialInput);
     let currentElevation=initial.effectiveElevation;
+    let worldLibrary:WorldLibrary|null=null;
     let buildingSource:THREE.Group|null=null,realBuildings:ReturnType<typeof createRealBuildings>|null=null;
     renderer.domElement.dataset.datasetMode=DEMO.mode;renderer.domElement.dataset.buildingCount=String(DEMO.assets.length);
     let missingRegions=unknownRegions(DEMO,currentElevation),lastUnknownPosition='',lastUnknownAnchor:HTMLDivElement|null=null;
@@ -110,10 +114,13 @@ export default function TerrainScene(props:Props){
     const ground=new THREE.Mesh(terrainGeometry(currentElevation,latest.current.layers.elevation),new THREE.MeshStandardMaterial({vertexColors:true,roughness:.95,side:THREE.DoubleSide}));ground.receiveShadow=true;world.add(ground);
     const base=new THREE.Mesh(new THREE.BoxGeometry(MAP_W,5.5,MAP_H),new THREE.MeshStandardMaterial({color:'#e7d6b5',roughness:1}));base.position.y=-4.8;base.receiveShadow=true;world.add(base);
     const strata=new THREE.Mesh(new THREE.BoxGeometry(MAP_W+.3,.55,MAP_H+.3),new THREE.MeshStandardMaterial({color:'#f7ebd2',roughness:1}));strata.position.y=-6.8;world.add(strata);
+    base.visible=strata.visible=DEMO.mode==='synthetic';
     const water=new THREE.Mesh(waterGeometry(initial.mask,currentElevation,true,initialInput.interventions,initialInput.waterLevelMm),waterMaterial());water.renderOrder=2;world.add(water);
+    const ocean=new THREE.Mesh(new THREE.BufferGeometry(),waterMaterial());ocean.visible=false;ocean.renderOrder=2;ocean.material.uniforms.uCoastClip.value=1;world.add(ocean);
     const buildings=new THREE.Group(),vegetation=new THREE.Group(),infrastructure=new THREE.Group(),interventionGroup=new THREE.Group(),roads=new THREE.Group();
     const buildingBatch=new SceneBatches(buildings),vegetationBatch=new SceneBatches(vegetation),infrastructureBatch=new SceneBatches(infrastructure),interventionBatch=new SceneBatches(interventionGroup);
     world.add(buildingBatch.group,vegetationBatch.group,infrastructureBatch.group,interventionBatch.group,roads);
+    const utilityWires=new THREE.LineSegments(new THREE.BufferGeometry(),new THREE.LineBasicMaterial({color:'#49636b'}));world.add(utilityWires);
     const ring=new THREE.Mesh(new THREE.RingGeometry(6,7,48),new THREE.MeshBasicMaterial({color:'#2563eb',transparent:true,opacity:.8,side:THREE.DoubleSide,depthTest:false}));ring.rotation.x=-Math.PI/2;ring.renderOrder=8;ring.visible=false;world.add(ring);
     const zoneGroup=new THREE.Group();world.add(zoneGroup);
     const gridGroup=new THREE.Group();world.add(gridGroup);
@@ -127,7 +134,7 @@ export default function TerrainScene(props:Props){
     let sampleStart=performance.now(),lastRenderedAt=0,nextFrameAt=0,renderedFrames=0,frameIntervals:number[]=[];
     let cameraTransition:{from:THREE.Vector3;to:THREE.Vector3;fromTarget:THREE.Vector3;target:THREE.Vector3;start:number}|null=null;
     const handle:Handle={dirty:true,controls,camera,update:()=>{},select:()=>{},setView:()=>{},draw:()=>{},focus:()=>{}};api.current=handle;
-    const pointHeight=(x:number,y:number)=>surfaceHeight(currentElevation,x,y);
+    const pointHeight=(x:number,y:number)=>worldLibrary?worldHeight(worldLibrary.source,DEMO,currentElevation,x,y):surfaceHeight(currentElevation,x,y);
     let liveInput=initialInput,lastBuiltLevel=initialInput.waterLevelMm,lastHydrologyFrame=0;
     let terrainSignature=currentElevation.join(','),terrainColor=latest.current.layers.elevation,gridVisible=false,shadowSignature='';
     const syncAlerts=(result:SimulationOutput,waterM:number)=>{
@@ -146,12 +153,12 @@ export default function TerrainScene(props:Props){
       if(pond){const i=Math.floor(pond.y/10)*32+Math.floor(pond.x/10),ground=pointHeight(pond.x,pond.y);renderer.domElement.dataset.retentionStatus=DEMO.domain[i]===3?'unknown':result.mask[i]===2?(waterM>ground+1.4*pond.scale?'submerged':'inundated'):'dry';}
     };
     const refreshWater=(input:ScenarioInput)=>{
-      const result=simulate(DEMO,input);water.geometry.dispose();water.geometry=waterGeometry(result.mask,result.effectiveElevation,latest.current.layers.inundation,input.interventions,input.waterLevelMm);
+      const result=simulate(DEMO,input);water.geometry.dispose();water.geometry=waterGeometry(result.mask,result.effectiveElevation,latest.current.layers.inundation,input.interventions,input.waterLevelMm,worldLibrary??undefined);water.material.uniforms.uCoastClip.value=worldLibrary?-1:0;
       lastBuiltLevel=input.waterLevelMm;syncAlerts(result,input.waterLevelMm/1000);renderer.domElement.dataset.waterVolume='closed';
       renderer.domElement.dataset.waterContactPatches=String(water.geometry.userData.contactPatches);
     };
     const addAsset=(key:string,x:number,y:number,scale:number,parent:THREE.Group,id?:string,rotation=0)=>{
-      const source=lib?.models.get(key);if(!source)return;
+      const source=worldLibrary?.models.get(key)??lib?.models.get(key);if(!source)return;
       const group=source.clone(true);group.name=id??key;group.position.set(x-HALF_W,pointHeight(x,y),y-HALF_H);group.scale.setScalar(scale);group.rotation.y=rotation;group.userData={assetId:id,localX:x,localY:y};
       // Broaden the illustrative footprint, preserving the roof height in metres
       // so changing readability cannot change the visible submersion threshold.
@@ -162,7 +169,7 @@ export default function TerrainScene(props:Props){
     const rebuildRoads=()=>{
       disposeOwned(roads);roads.clear();
       if(DEMO.mode==='real'){
-        const {geometry}=createRealRoadGeometry(DEMO,currentElevation);
+        const {geometry}=createRealRoadGeometry(DEMO,currentElevation,worldLibrary?pointHeight:undefined);
         const mesh=new THREE.Mesh(geometry,new THREE.MeshStandardMaterial({vertexColors:true,roughness:1,side:THREE.DoubleSide}));mesh.receiveShadow=true;roads.add(mesh);
         renderer.domElement.dataset.roadPatches=String(geometry.userData.patches);
         return;
@@ -194,7 +201,7 @@ export default function TerrainScene(props:Props){
             const[a,b]=[item.coordinates[i-1],item.coordinates[i]],dx=b[0]-a[0],dy=b[1]-a[1],distance=Math.hypot(dx,dy),count=Math.ceil(distance/10);
             for(let j=0;j<count;j++){
               const p:Point=[a[0]+dx*j/count,a[1]+dy*j/count],q:Point=[a[0]+dx*(j+1)/count,a[1]+dy*(j+1)/count],x=(p[0]+q[0])/2,y=(p[1]+q[1])/2;
-              const baseY=leveeBaseElevation(DEMO,currentElevation,p,q),wall=Math.max(.2,item.heightMm/1000-baseY),group=addAsset('levee_straight',x,y,1,container);
+              const baseY=worldLibrary?Math.min(pointHeight(p[0],p[1]),pointHeight(q[0],q[1]),pointHeight(x,y))-.05:leveeBaseElevation(DEMO,currentElevation,p,q),wall=Math.max(.2,item.heightMm/1000-baseY),group=addAsset('levee_straight',x,y,1,container);
               if(group){group.position.y=baseY;group.rotation.y=-Math.atan2(dy,dx);group.scale.set(distance/count/10,wall/2.1,.85);riseDistance=Math.max(riseDistance,wall/2.1*3.3+1);}
             }
           }
@@ -247,11 +254,19 @@ export default function TerrainScene(props:Props){
       const input=latest.current.previewInput??latest.current.run?.input??BASELINE_INPUT;let result;try{result=simulate(DEMO,input);}catch{return;}
       const nextTerrain=result.effectiveElevation.join(','),terrainChanged=nextTerrain!==terrainSignature;
       currentElevation=result.effectiveElevation;
-      if(terrainChanged||terrainColor!==latest.current.layers.elevation){ground.geometry.dispose();ground.geometry=terrainGeometry(currentElevation,latest.current.layers.elevation);terrainColor=latest.current.layers.elevation;}
+      if(terrainChanged||terrainColor!==latest.current.layers.elevation){
+        ground.geometry.dispose();ground.geometry=worldLibrary?cloneWorldGround(worldLibrary):terrainGeometry(currentElevation,latest.current.layers.elevation);
+        if(worldLibrary){const p=ground.geometry.getAttribute('position'),color=ground.geometry.getAttribute('color'),tint=new THREE.Color();for(let i=0;i<p.count;i++){const x=p.getX(i)+HALF_W,y=p.getZ(i)+HALF_H,h=pointHeight(x,y);p.setY(i,h);if(latest.current.layers.elevation&&x>=0&&y>=0&&x<=MAP_W&&y<=MAP_H){tint.setHSL(.43-Math.max(0,h)*.025,.32,.65);color.setXYZ(i,tint.r,tint.g,tint.b);}}p.needsUpdate=true;color.needsUpdate=true;ground.geometry.computeVertexNormals();ground.geometry.computeBoundingSphere();
+          if(terrainChanged){ocean.geometry.dispose();ocean.geometry=worldOceanGeometry(ground.geometry);}}
+        terrainColor=latest.current.layers.elevation;
+      }
       if(terrainChanged){missingRegions=unknownRegions(DEMO,currentElevation);unknown.geometry.dispose();unknown.geometry=unknownGeometry(missingRegions);}
-      if(terrainChanged&&realBuildings&&buildingSource){world.remove(realBuildings.group);disposeOwned(realBuildings.group);realBuildings=createRealBuildings(DEMO,currentElevation,buildingSource);world.add(realBuildings.group);}
+      if(terrainChanged&&realBuildings&&buildingSource){world.remove(realBuildings.group);disposeOwned(realBuildings.group);realBuildings=createRealBuildings(DEMO,currentElevation,buildingSource,worldLibrary?pointHeight:undefined);world.add(realBuildings.group);}
       if(realBuildings)for(const mesh of realBuildings.group.children)mesh.visible=mesh.userData.facility?latest.current.layers.facilities:latest.current.layers.buildings;
       vegetationBatch.group.visible=latest.current.layers.vegetation;
+      infrastructureBatch.group.visible=latest.current.showUtilities!==false;utilityWires.visible=latest.current.showUtilities!==false;
+      renderer.domElement.dataset.vegetationVisible=String(latest.current.layers.vegetation);renderer.domElement.dataset.utilitiesVisible=String(latest.current.showUtilities!==false);
+      if(worldLibrary&&(terrainChanged||utilityWires.geometry.getAttribute('position')===undefined)){utilityWires.geometry.dispose();utilityWires.geometry=utilityWireGeometry(worldLibrary.layout,pointHeight,MAP_W,MAP_H);}
       liveInput=input;waterFrom=level;targetLevel=input.waterLevelMm/1000*EXAGGERATION;transitionStart=performance.now();
       if(latest.current.motionEnabled===false)level=targetLevel;
       refreshWater({...input,waterLevelMm:Math.round(level*1000/10)*10});
@@ -267,7 +282,7 @@ export default function TerrainScene(props:Props){
       for(const obj of buildings.children){const asset=DEMO.assets.find(a=>a.id===obj.userData.assetId);obj.visible=!!asset&&(asset.isPublicFacility?latest.current.layers.facilities:latest.current.layers.buildings);}
       if(terrainChanged||!roads.children.length)rebuildRoads();
       terrainSignature=nextTerrain;buildingBatch.update();updateInterventions();handle.select();handle.draw();
-      const nextShadow=[nextTerrain,latest.current.layers.buildings,latest.current.layers.facilities,latest.current.layers.vegetation,latest.current.layers.interventions,JSON.stringify(input.interventions)].join('|');
+      const nextShadow=[nextTerrain,latest.current.layers.buildings,latest.current.layers.facilities,latest.current.layers.vegetation,latest.current.showUtilities,latest.current.layers.interventions,JSON.stringify(input.interventions)].join('|');
       if(nextShadow!==shadowSignature){renderer.shadowMap.needsUpdate=true;shadowSignature=nextShadow;}handle.dirty=true;
     };
     const resize=()=>{
@@ -293,7 +308,7 @@ export default function TerrainScene(props:Props){
         if(progress===1){cameraTransition=null;controls.enabled=!latest.current.onPoint;controls.update();}
       }
       const cameraState=cameraTransition?'moving':'idle';if(renderer.domElement.dataset.cameraTransition!==cameraState)renderer.domElement.dataset.cameraTransition=cameraState;
-      const changed=cameraTransition?false:controls.update(),t=motion?Math.min(1,(time-transitionStart)/800):1,eased=t*t*(3-2*t);level=THREE.MathUtils.lerp(waterFrom,targetLevel,eased);water.material.uniforms.uLevel.value=level;
+      const changed=cameraTransition?false:controls.update(),t=motion?Math.min(1,(time-transitionStart)/800):1,eased=t*t*(3-2*t);level=THREE.MathUtils.lerp(waterFrom,targetLevel,eased);water.material.uniforms.uLevel.value=level;ocean.material.uniforms.uLevel.value=level;ocean.material.uniforms.uWave.value=motion?1:0;
       unknown.material.uniforms.uLevel.value=latest.current.layers.inundation?level:-1000000;
       const renderedLevel=Math.round(level*1000/10)*10;
       if(renderedLevel!==lastBuiltLevel&&(time-lastHydrologyFrame>75||t===1)){refreshWater({...liveInput,waterLevelMm:renderedLevel});lastHydrologyFrame=time;}
@@ -307,7 +322,7 @@ export default function TerrainScene(props:Props){
       const riseValue=riseProgress.toFixed(3);if(renderer.domElement.dataset.leveeRiseProgress!==riseValue)renderer.domElement.dataset.leveeRiseProgress=riseValue;
       if(rising)interventionBatch.update();
       if(markersDirty||changed||cameraMoving||handle.dirty){for(let i=0;i<markerPositions.length;i++){markerMatrix.compose(markerPositions[i],camera.quaternion,markerScale);alerts.setMatrixAt(i,markerMatrix);}alerts.instanceMatrix.needsUpdate=true;alerts.computeBoundingSphere();markersDirty=false;}
-      if(motion)water.material.uniforms.uTime.value=time*.001;
+      if(motion){water.material.uniforms.uTime.value=time*.001;ocean.material.uniforms.uTime.value=time*.001;}
       const rendering=handle.dirty||changed||motion||t<1||rising||cameraMoving;
       if(rendering){
         if(lastRenderedAt&&motion)frameIntervals.push(time-lastRenderedAt);lastRenderedAt=time;
@@ -335,7 +350,7 @@ export default function TerrainScene(props:Props){
     const pointerRay=(e:MouseEvent)=>{const bounds=renderer.domElement.getBoundingClientRect();raycaster.setFromCamera(new THREE.Vector2((e.clientX-bounds.left)/bounds.width*2-1,-(e.clientY-bounds.top)/bounds.height*2+1),camera);};
     const click=(e:MouseEvent)=>{
       if(Math.hypot(e.clientX-down.x,e.clientY-down.y)>5||cameraTransition)return;pointerRay(e);
-      if(latest.current.onPoint){const hit=raycaster.intersectObject(ground)[0];if(hit)latest.current.onPoint([Math.round(Math.min(MAP_W,Math.max(0,hit.point.x+HALF_W))*100)/100,Math.round(Math.min(MAP_H,Math.max(0,hit.point.z+HALF_H))*100)/100]);return;}
+      if(latest.current.onPoint){const hit=raycaster.intersectObject(ground)[0];if(hit){const x=hit.point.x+HALF_W,y=hit.point.z+HALF_H;if(x>=0&&y>=0&&x<=MAP_W&&y<=MAP_H)latest.current.onPoint([Math.round(x*100)/100,Math.round(y*100)/100]);}return;}
       const hits=raycaster.intersectObjects([...buildingBatch.group.children.filter(object=>object.visible),...(realBuildings?.group.children.filter(object=>object.visible)??[]),alerts]);
       const id=hits.map(pickedAssetId).find(Boolean);if(id)latest.current.onSelect(id);
     };
@@ -350,9 +365,17 @@ export default function TerrainScene(props:Props){
     // Two Blender-authored settlement meshes retain source feature IDs and
     // deform only when terrain changes; the moving water never rebuilds them.
     const required=DEMO.mode==='real'?['levee_straight',...(DEMO.trees?.length?['tree_01']:[])]:undefined;
-    setStatus('loading');void Promise.all([loadAssetLibrary(required),DEMO.mode==='real'?loadEretanSettlement():Promise.resolve(null)]).then(([library,settlement])=>{
+    setStatus('loading');void Promise.all([loadAssetLibrary(required),DEMO.mode==='real'?loadEretanSettlement():Promise.resolve(null),DEMO.mode==='real'?loadCoastalWorld():Promise.resolve(null)]).then(([library,settlement,environment])=>{
       if(disposed)return;lib=library;
-      if(settlement){buildingSource=settlement;realBuildings=createRealBuildings(DEMO,currentElevation,settlement);world.add(realBuildings.group);renderer.domElement.dataset.buildingStyle=String(settlement.userData.styleVersion);}
+      if(environment){
+        if(environment.manifest.datasetId!==DEMO.id||environment.manifest.datasetChecksum!==settlement?.userData.datasetChecksum)throw Error('Lingkungan dan rumah memakai sumber yang berbeda.');
+        worldLibrary=environment;ground.geometry.dispose();ground.geometry=cloneWorldGround(environment);
+        // Force the first update to apply an already-edited terrain scenario.
+        terrainSignature='';ocean.geometry.dispose();ocean.geometry=worldOceanGeometry(ground.geometry);ocean.visible=true;
+        for(const p of environment.layout.placements)addAsset(p.kind,p.x,p.y,p.scale,p.kind==='pole'?infrastructure:vegetation,undefined,p.rotation);
+        renderer.domElement.dataset.terrainStyle='blender-coastal-world';renderer.domElement.dataset.worldVersion=environment.manifest.version;renderer.domElement.dataset.treeCount=String(environment.manifest.trees);renderer.domElement.dataset.poleCount=String(environment.manifest.poles);renderer.domElement.dataset.wireSpans=String(environment.manifest.wireSpans);renderer.domElement.dataset.detailsProvenance='illustrative';
+      }
+      if(settlement){buildingSource=settlement;realBuildings=createRealBuildings(DEMO,currentElevation,settlement,worldLibrary?pointHeight:undefined);world.add(realBuildings.group);renderer.domElement.dataset.buildingStyle=String(settlement.userData.styleVersion);}
       if(DEMO.mode==='synthetic'){
         DEMO.assets.forEach((asset,i)=>addAsset(asset.category==='health'?'clinic':asset.category==='school'?'school':asset.category==='residential'?i%7===0?'stilt_house':`house_0${i%3+1}`:'stilt_house',asset.x,asset.y,asset.category==='school'?.95:1.05,buildings,asset.id));
         library.placement.vegetation.forEach(item=>addAsset(item.asset,item.x,item.y,item.scale,vegetation,undefined,item.rotation));library.placement.infrastructure.forEach(item=>addAsset(item.asset,item.x,item.asset==='bridge'?87:item.y,item.scale,infrastructure,undefined,item.rotation));
@@ -363,7 +386,7 @@ export default function TerrainScene(props:Props){
     }).catch(()=>{if(!disposed)setStatus('error');});
     return()=>{disposed=true;cancelAnimationFrame(frame);observer.disconnect();controls.dispose();renderer.domElement.removeEventListener('pointerdown',pointerDown);renderer.domElement.removeEventListener('click',click);renderer.domElement.removeEventListener('pointermove',pointerMove);renderer.domElement.removeEventListener('pointerleave',pointerLeave);renderer.domElement.removeEventListener('webglcontextlost',lost);disposeOwned(world);alertTexture.dispose();sun.shadow.dispose();renderer.dispose();renderer.forceContextLoss();renderer.domElement.remove();api.current=null;};
   },[attempt]);
-  useEffect(()=>{const timer=setTimeout(()=>api.current?.update(),65);return()=>clearTimeout(timer);},[props.previewInput,props.run,props.layers,props.interventions,props.motionEnabled]);
+  useEffect(()=>{const timer=setTimeout(()=>api.current?.update(),65);return()=>clearTimeout(timer);},[props.previewInput,props.run,props.layers,props.interventions,props.motionEnabled,props.showUtilities]);
   useEffect(()=>{api.current?.select();},[props.selectedAsset,props.zoneBounds]);
   useEffect(()=>{api.current?.setView();api.current?.draw();},[props.viewMode,props.onPoint,props.drawPoints,props.drawKind]);
   useEffect(()=>{const handle=api.current;if(handle){handle.camera.zoom=props.zoom;handle.camera.updateProjectionMatrix();handle.dirty=true;}},[props.zoom]);

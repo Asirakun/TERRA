@@ -4,6 +4,10 @@ Web app berbahasa Indonesia untuk mengeksplorasi skenario genangan pesisir Ereta
 
 Website: https://terrawebs.netlify.app/ · [Netlify](docs/DEPLOYMENT_NETLIFY.md) · [Supabase](docs/SETUP_SUPABASE.md) · [Data Eretan](docs/REAL_DATA_ERETAN.md)
 
+Peta utama adalah lingkungan 3D buatan Blender: tanah halus mengikuti DSM dan garis pantai OSM, rumah ber-atap oranye mengikuti footprint, serta jalan mengikuti koordinat sumber. Terdapat 230 pohon/kelapa dan 81 tiang listrik dengan kabel melengkung sebagai ilustrasi lingkungan, bukan inventaris lapangan. Mode 2D tetap menampilkan dunia 3D yang sama dari atas. Layer Vegetasi dan Tiang dan kabel listrik bisa dinyalakan atau dimatikan.
+
+Scene yang dapat diedit: `assets/blender/terra_eretan_world.blend`. Bangun ulang dengan `npm run assets:world`; tambahkan `-- --render` untuk pratinjau. Runtime memakai empat modul GLB, instance untuk objek berulang dan dua mesh rumah. Penghalusan tampilan tidak mengubah grid analisis 30 m, datum, checksum atau metrik genangan.
+
 ## Menjalankan
 
 Gunakan Node.js 22 LTS:

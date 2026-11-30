@@ -63,6 +63,9 @@ test('two merged Blender building meshes retain every source ID, ridge height an
   }
   const lowered=createRealBuildings(data,data.elevations.map(v=>v-500),source);
   for(const a of data.assets)assert.ok(Math.abs(scene.roofs.get(a.id)!-lowered.roofs.get(a.id)!-.5)<.002);
+  const geographic=createRealBuildings(data,data.elevations,source,()=>4);
+  for(const a of data.assets)assert.ok(Math.abs(geographic.roofs.get(a.id)!-4-(a.heightM??a.visualHeightM??3))<.002,'Smooth terrain must preserve illustrative building height.');
+  for(const child of geographic.group.children){const mesh=child as THREE.Mesh;mesh.geometry.dispose();(mesh.material as THREE.Material).dispose();}
   for(const child of lowered.group.children){const mesh=child as THREE.Mesh;mesh.geometry.dispose();(mesh.material as THREE.Material).dispose();}
   for(const child of scene.group.children){const mesh=child as THREE.Mesh;mesh.geometry.dispose();(mesh.material as THREE.Material).dispose();}
 });

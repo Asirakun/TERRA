@@ -11,6 +11,7 @@ export async function clickTopPoint(page:Page,x:number,y:number,elevation=0){
   const camera=new THREE.OrthographicCamera(-250,250,180,-180,.1,6000);
   camera.position.set(0,1737,.001);const target=new THREE.Vector3();
   fitDistrict(camera,target,bounds.width,bounds.height,true,true,960,720);
+  camera.zoom=Number(await page.locator('canvas').getAttribute('data-camera-zoom')??1.25);camera.updateProjectionMatrix();
   const projected=new THREE.Vector3(x-480,elevation,y-360).project(camera);
   await page.mouse.click(bounds.x+(projected.x+1)*bounds.width/2,bounds.y+(1-projected.y)*bounds.height/2);
 }

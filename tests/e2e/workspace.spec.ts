@@ -5,8 +5,9 @@ import manifest from '../../public/data/manifest.json';
 
 test('complete A/B workflow, actual PDF/CSV/JSON, reload and provenance', async ({ page }) => {
   // This scenario traverses several routes, exports three formats, and rebuilds
-  // WebGL after reload. Only its total CI budget changes; assertion timeouts stay 10s.
-  if (process.env.CI) test.setTimeout(240000);
+  // WebGL after reload. Allow the complete flow on software renderers;
+  // individual assertion timeouts stay 10s.
+  test.setTimeout(240000);
   const errors: string[] = []; page.on('pageerror', error => errors.push(error.message));
   await page.goto('/');
   await expect(page.getByRole('heading', { name: 'Ruang eksplorasi iklim', exact: true })).toBeVisible();
@@ -77,6 +78,8 @@ test('complete A/B workflow, actual PDF/CSV/JSON, reload and provenance', async 
   await page.getByRole('link', { name: 'Simulasi Iklim', exact: true }).click();
   await expect(page.locator('#active-scenario')).toBeVisible();
   await page.reload();
+  await expect(page.locator('canvas')).toHaveAttribute('data-scene-ready','true',{timeout:45000});
+  await page.getByRole('button',{name:'Jeda animasi',exact:true}).click();
   await expect(page.locator('#active-scenario')).toHaveValue(/.+/);
   await expect(page.locator('#active-scenario')).toContainText('Adaptasi Uji Browser');
   await expect(page.locator('#active-scenario option:checked')).toHaveText('Adaptasi Uji Browser');

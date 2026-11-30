@@ -1,0 +1,40 @@
+{
+  "version": "eretan-world-v1",
+  "datasetId": "d7d97200-84e4-4d8b-9919-32c2400d1002",
+  "datasetChecksum": "2b7d8b997d1f5a4e0cefaf00ef838c293106d2d9295c94066aa00fa3e6e6170c",
+  "blender": "5.3.0",
+  "models": [
+    {
+      "id": "terrain",
+      "url": "/models/eretan-world/terrain.glb",
+      "triangles": 64896,
+      "bytes": 1703612,
+      "sha256": "c0d6d825cd4bf91d8a79c2a3dd578b0c824f2bf4cc0a6d9050ac2eb0c7439e42"
+    },
+    {
+      "id": "tree",
+      "url": "/models/eretan-world/tree.glb",
+      "triangles": 140,
+      "bytes": 8800,
+      "sha256": "b0b0898e09bea160af674ae25a9361400fa0d2d149e0709f5ef5aa7ae522d3be"
+    },
+    {
+      "id": "palm",
+      "url": "/models/eretan-world/palm.glb",
+      "triangles": 136,
+      "bytes": 10592,
+      "sha256": "44164785869fb383a1a48ff226ea408f89c8ba3a25fd2f20f245cf569dc75506"
+    },
+    {
+      "id": "pole",
+      "url": "/models/eretan-world/pole.glb",
+      "triangles": 168,
+      "bytes": 15316,
+      "sha256": "c28f80c6dbe58e9a3aa4db7c4e70606fab22b9b4856a3ab6b5c2b5b1d8e93ade"
+    }
+  ],
+  "trees": 230,
+  "poles": 81,
+  "wireSpans": 49,
+  "detailsProvenance": "illustrative"
+}

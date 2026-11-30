@@ -1,6 +1,18 @@
 # Pipeline aset TERRA
 
-**Kawasan Eretan aktif:** `blender/terra_eretan_lowpoly.blend` memuat 1.527 footprint OSM dengan rumah low-poly, atap pelana terakota, pintu/jendela sederhana, dan jalan sumber. Atap, warna, fasad, serta tinggi yang tidak tercatat adalah ilustrasi desain. Scene native 40 bangunan dan placement lama tetap menjadi arsip demo sintetis.
+**Kawasan Eretan aktif:** `blender/terra_eretan_world.blend` adalah scene lingkungan lengkap dengan terrain halus, pantai, 1.527 rumah, jalan, pepohonan, kelapa, tiang dan kabel listrik. `blender/terra_eretan_lowpoly.blend` tetap menjadi sumber rumah terakota. Atap, warna, fasad, tinggi yang tidak tercatat, pohon dan jaringan listrik merupakan ilustrasi desain. Scene native 40 bangunan dan placement lama tetap menjadi arsip demo sintetis.
+
+## Terrain dan lingkungan Eretan
+
+```powershell
+npm run assets:world -- --render
+```
+
+`prepare-world.ts` menyiapkan terrain, rumah dan jalan pada permukaan yang sama. `generate_world.py` membentuk mesh serta kit di Blender 5.3, menyimpan scene native, dan mengekspor modul terrain, pohon tropis, kelapa dan tiang. Terrain mengikuti garis pantai OSM dan interpolasi DSM; warna rumput/pasir, peralihan pantai dan dasar laut merupakan desain tampilan. Tidak memakai foto satelit sebagai permukaan.
+
+230 pohon/kelapa dan 81 tiang dengan 49 rentang kabel ditempatkan secara deterministik di luar footprint bangunan, badan jalan dan laut terpetakan. Seluruh detail diberi metadata `illustrative`. Web memakai instancing untuk kit berulang dan satu batch garis untuk kabel; Blender menyimpan collection terpisah untuk terrain, bangunan, jalan, vegetasi, utilitas dan library kit.
+
+Output: `blender/terra_eretan_world.blend`, `renders/eretan-world-overview.png`, `renders/eretan-world-detail.png`, serta `../public/models/eretan-world/`. Manifest memuat ukuran, jumlah segitiga dan hash setiap GLB. `source.json` dan `layout.json` mencatat sumber serta penempatan. Lisensi pihak ketiga tetap mengikuti OSM dan Copernicus; model vegetasi/utilitas asli memakai MIT.
 
 ## Rumah dan jalan Eretan
 

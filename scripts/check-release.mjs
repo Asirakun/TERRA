@@ -15,6 +15,11 @@ assert.equal(createHash('sha256').update(await readFile('out/models/eretan/settl
 assert.ok(settlement.meshes.length===2&&settlement.meshes.reduce((sum,mesh)=>sum+mesh.triangles,0)<90000,'Settlement exceeds the low-poly draw budget.');
 const dataset=JSON.parse(await readFile('out/data/manifest.json','utf8'));
 assert.equal(settlement.datasetChecksum,dataset.checksum,'Blender geometry refers to another dataset.');
+const environment=JSON.parse(await readFile('out/models/eretan-world/manifest.json','utf8'));
+assert.equal(environment.datasetChecksum,dataset.checksum,'Coastal world refers to another dataset.');
+assert.equal(environment.models.length,4);
+for(const model of environment.models){const content=await readFile(join('out',model.url));assert.equal(content.length,model.bytes);assert.equal(createHash('sha256').update(content).digest('hex'),model.sha256);}
+await access('out/models/eretan-world/source.json');await access('out/models/eretan-world/layout.json');await access('out/models/eretan-world/LICENSE.md');
 let files=0,total=0;
 async function inspect(directory){
   for(const entry of await readdir(directory,{withFileTypes:true})){

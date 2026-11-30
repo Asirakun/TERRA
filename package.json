@@ -21,7 +21,8 @@
     "release:check": "node scripts/check-release.mjs",
     "postbuild": "node scripts/complete-static-export.mjs",
     "assets:prepare": "tsx scripts/blender/prepare-scene.ts",
-    "assets:eretan": "node scripts/blender/build-eretan.mjs"
+    "assets:eretan": "node scripts/blender/build-eretan.mjs",
+    "assets:world": "node scripts/blender/build-world.mjs"
   },
   "engines": {
     "node": ">=22.0.0 <23"
