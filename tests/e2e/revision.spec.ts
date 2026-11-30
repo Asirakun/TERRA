@@ -15,7 +15,7 @@ test('full viewport Blender map, live water preview, animation and real audio gr
   page.on('pageerror', error => errors.push(error.message)); page.on('response', response => { if (response.status() >= 400) failed.push(response.url()); });
   await page.goto('/');
   const canvas = page.locator('canvas');
-  await expect(canvas).toHaveAttribute('data-models-loaded', '18', { timeout: 45000 });
+  await expect(canvas).toHaveAttribute('data-scene-ready', 'true', { timeout: 45000 });
   expect(await page.evaluate(() => document.documentElement.scrollHeight <= innerHeight + 1)).toBe(true);
   const viewport = page.viewportSize()!, bounds = (await canvas.boundingBox())!;
   expect(bounds.width).toBeGreaterThan(viewport.width * .9); expect(bounds.y + bounds.height).toBeLessThanOrEqual(viewport.height + 1);
@@ -51,6 +51,7 @@ test('protection priorities highlight sectors; preparedness checklist persists',
   await page.getByRole('link', { name: 'Prioritas & Siaga', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Lindungi tempat. Siapkan warganya.', exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: /^Sorot / })).toHaveCount(6);
+  await page.getByRole('button', { name: 'Sorot Pesisir Tengah', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Sorot Pesisir Tengah', exact: true })).toHaveAttribute('aria-pressed', 'true');
   await page.getByRole('checkbox', { name: 'Siapkan tas siaga', exact: true }).check();
   await expect(page.locator('.checklist-progress')).toHaveText('1/6');
@@ -61,7 +62,7 @@ test('protection priorities highlight sectors; preparedness checklist persists',
 test('mobile opens with complete map and collapsed configuration, reduced motion is respected', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 }); await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto('/');
-  await expect(page.locator('canvas')).toHaveAttribute('data-models-loaded', '18', { timeout: 45000 });
+  await expect(page.locator('canvas')).toHaveAttribute('data-scene-ready', 'true', { timeout: 45000 });
   await expect(page.locator('canvas')).toHaveAttribute('data-animation', 'off');
   expect(await page.evaluate(() => document.documentElement.scrollHeight <= innerHeight + 1 && document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await expect(page.getByRole('button', { name: 'Buka konfigurasi skenario', exact: true })).toBeVisible();

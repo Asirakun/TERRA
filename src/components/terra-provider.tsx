@@ -2,7 +2,7 @@
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { User } from '@supabase/supabase-js';
-import { DEMO, BASELINE_INPUT, demoLevee } from '@/lib/dataset';
+import { ACTIVE_DATASET as DEMO, ACTIVE_BASELINE_INPUT as BASELINE_INPUT, regionLevee as demoLevee } from '@/lib/dataset';
 import { canonicalInput, canonical, createRun, validate, validateIntervention } from '@/lib/simulation/engine';
 import { clearState, parseImport, readState, writeState } from '@/lib/storage';
 import { cloudClient, loadCloudScenarios, saveCloudScenario } from '@/lib/cloud';
@@ -63,12 +63,15 @@ export function TerraProvider({ children }: { children: ReactNode }) {
 
   const makeExamples = useCallback(async () => {
     const a = await createRun(DEMO, BASELINE_INPUT);
-    const bInput = { ...BASELINE_INPUT, interventions: [demoLevee()] };
+    const highInput={...BASELINE_INPUT,waterLevelMm:3000};
+    const high=await createRun(DEMO,highInput);
+    const bInput = { ...highInput, interventions: [demoLevee()] };
     const b = await createRun(DEMO, bInput);
     const now = new Date().toISOString();
     const examples: Scenario[] = [
-      { id: crypto.randomUUID(), name: 'Skenario Dasar', description: 'Kondisi tanpa intervensi. Muka air 0,75 m dan penurunan tanah 0,10 m.', input: structuredClone(BASELINE_INPUT), run: a, revision: 1, createdAt: now, updatedAt: now, isExample: true },
-      { id: crypto.randomUUID(), name: 'Perlindungan Pesisir', description: 'Eksperimen tanggul virtual dengan elevasi puncak 2,00 m.', input: bInput, run: b, revision: 1, createdAt: now, updatedAt: now, isExample: true },
+      { id: crypto.randomUUID(), name: 'Skenario Dasar', description: 'Referensi 0 m EGM2008 tanpa tambahan penurunan tanah. Parameter skenario; bukan pengamatan muka air saat ini.', input: structuredClone(BASELINE_INPUT), run: a, revision: 1, createdAt: now, updatedAt: now, isExample: true },
+      { id: crypto.randomUUID(), name: 'Muka Air Tinggi', description: 'Eksperimen muka air 3 m EGM2008 tanpa tanggul virtual.', input: highInput, run: high, revision: 1, createdAt: now, updatedAt: now, isExample: true },
+      { id: crypto.randomUUID(), name: 'Perlindungan Pesisir', description: 'Eksperimen muka air 3 m EGM2008 dengan puncak tanggul virtual 4 m.', input: bInput, run: b, revision: 1, createdAt: now, updatedAt: now, isExample: true },
     ];
     return examples;
   }, []);

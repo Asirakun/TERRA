@@ -14,7 +14,7 @@ try {
   const errors = []; page.on('pageerror', error => errors.push(error.message));
   await page.goto(process.env.TERRA_TEST_URL ?? 'http://127.0.0.1:3010/');
   const canvas = page.locator('canvas');
-  await page.waitForSelector('canvas[data-models-loaded="18"]', { timeout: 45000 });
+  await page.waitForSelector('canvas[data-scene-ready="true"]', { timeout: 45000 });
   const renderer = await canvas.evaluate(element => {
     const gl = element.getContext('webgl2'), extension = gl.getExtension('WEBGL_debug_renderer_info');
     return extension ? gl.getParameter(extension.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER);

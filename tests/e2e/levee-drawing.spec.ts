@@ -1,13 +1,14 @@
 import { test, expect } from '@playwright/test';
+import { clickTopPoint } from './scene-helpers';
 
 test('2D uses the same Blender scene; two map clicks build an animated levee without moving the camera',async({page})=>{
   const errors:string[]=[];page.on('pageerror',error=>errors.push(error.message));
   await page.goto('/');const canvas=page.locator('canvas');
-  await expect(canvas).toHaveAttribute('data-models-loaded','18',{timeout:45000});
+  await expect(canvas).toHaveAttribute('data-scene-ready','true',{timeout:45000});
   await canvas.evaluate(element=>element.setAttribute('data-scene-identity','retained'));
   await page.getByRole('button',{name:'2D',exact:true}).click();
   await expect(canvas).toHaveAttribute('data-view','top');await expect(canvas).toHaveAttribute('data-camera-transition','idle');
-  await expect(canvas).toHaveAttribute('data-scene-identity','retained');await expect(canvas).toHaveAttribute('data-models-loaded','18');
+  await expect(canvas).toHaveAttribute('data-scene-identity','retained');await expect(canvas).toHaveAttribute('data-scene-ready','true');
   await page.screenshot({path:'test-results/top-down-3d.png'});
   await page.getByRole('button',{name:'Atur layer peta',exact:true}).click();
   await page.getByRole('checkbox',{name:'Intervensi virtual',exact:true}).uncheck();
@@ -15,13 +16,13 @@ test('2D uses the same Blender scene; two map clicks build an animated levee wit
   const metrics=await page.locator('.metric-value').first().innerText(),bounds=await canvas.boundingBox();
   await page.getByRole('button',{name:'Gambar di peta Tanggul',exact:true}).click();
   await expect(page.getByRole('region',{name:'Gambar tanggul',exact:true})).toBeVisible();
-  await page.mouse.click(402,520);await expect(page.locator('.draw-live-status')).toHaveText('Pilih titik akhir tanggul.');
+  await clickTopPoint(page,180,380);await expect(page.locator('.draw-live-status')).toHaveText('Pilih titik akhir tanggul.');
   await page.keyboard.press('Escape');await expect(page.getByRole('region',{name:'Gambar tanggul',exact:true})).toHaveCount(0);
   await expect(canvas).toHaveAttribute('data-levee-count','0');
   await page.getByRole('button',{name:'Gambar di peta Tanggul',exact:true}).click();
   // Known visible points on the map in the deterministic 1440 x 1000 top view.
-  await page.mouse.click(654,270);await expect(page.locator('.quick-levee-panel .field-error')).toContainText('Pilih titik pada daratan');
-  await page.mouse.click(402,520);await expect(page.locator('.draw-live-status')).toHaveText('Pilih titik akhir tanggul.');
+  await clickTopPoint(page,450,60);await expect(page.locator('.quick-levee-panel .field-error')).toContainText('Pilih titik pada daratan');
+  await clickTopPoint(page,180,380);await expect(page.locator('.draw-live-status')).toHaveText('Pilih titik akhir tanggul.');
   // Observe the entire short animation, including frames before Playwright's next action.
   await canvas.evaluate(element=>{
     const samples:number[]=[];element.setAttribute('data-rise-samples','[]');
@@ -32,7 +33,7 @@ test('2D uses the same Blender scene; two map clicks build an animated levee wit
     });
     observer.observe(element,{attributes:true,attributeFilter:['data-levee-rise-progress']});
   });
-  await page.mouse.click(906,520);
+  await clickTopPoint(page,700,380);
   await expect(canvas).toHaveAttribute('data-levee-count','1');
   await expect.poll(async()=>JSON.parse(await canvas.getAttribute('data-rise-samples')??'[]').some((value:number)=>value>=0&&value<1)).toBe(true);
   await expect(canvas).toHaveAttribute('data-levee-rise-progress','1.000');
@@ -54,11 +55,11 @@ test('2D uses the same Blender scene; two map clicks build an animated levee wit
 });
 
 test('protected scenario has water up to the levee face and maintains its saved numerical result',async({page})=>{
-  await page.goto('/');const canvas=page.locator('canvas');await expect(canvas).toHaveAttribute('data-models-loaded','18',{timeout:45000});
+  await page.goto('/');const canvas=page.locator('canvas');await expect(canvas).toHaveAttribute('data-scene-ready','true',{timeout:45000});
   await page.locator('#active-scenario').selectOption({label:'Perlindungan Pesisir'});
   await expect(canvas).toHaveAttribute('data-levee-count','1');await expect(canvas).toHaveAttribute('data-levee-rise-progress','1.000');
   await expect.poll(async()=>Number(await canvas.getAttribute('data-water-contact-patches'))).toBeGreaterThan(0);
-  await expect(page.locator('.metric-value').first()).toContainText('1,91');await expect(canvas).toHaveAttribute('data-alert-count','8');
+  await expect(page.locator('.metric-value').first()).toContainText('3,15');await expect(canvas).toHaveAttribute('data-alert-count','14');
   await page.getByRole('button',{name:'Perbesar peta',exact:true}).click();
   await page.getByRole('button',{name:'Perbesar peta',exact:true}).click();
   await page.screenshot({path:'test-results/levee-water-contact.png'});

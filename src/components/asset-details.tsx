@@ -3,7 +3,7 @@ import { Building2, X, Waves, Ruler, SlidersHorizontal, MapPin, AlertTriangle } 
 import Link from 'next/link';
 import { useMemo } from 'react';
 import { useTerra } from './terra-provider';
-import { DEMO, CATEGORY_LABELS } from '@/lib/dataset';
+import { ACTIVE_DATASET as DEMO, CATEGORY_LABELS } from '@/lib/dataset';
 import { simulate } from '@/lib/simulation/engine';
 import { meters, exposureLabel } from '@/lib/format';
 
@@ -17,10 +17,11 @@ export function AssetDetails({ onConfigure }: { onConfigure: () => void }) {
   return <section className="asset-details" aria-label="Detail bangunan terpilih">
     <div className="asset-details-heading"><span className={`asset-detail-symbol ${flooded ? 'is-exposed' : ''}`}><Building2 size={22}/></span><button className="icon-button" aria-label="Tutup detail bangunan" onClick={() => terra.setSelectedAsset(null)}><X size={18}/></button></div>
     <p className="eyebrow">{CATEGORY_LABELS[asset.category]}</p><h2 aria-live="polite">{asset.name}</h2>
-    <span className={`asset-exposure-label ${flooded ? 'is-exposed' : ''}`}>{flooded && <AlertTriangle size={14}/>} {exposure ? exposureLabel(exposure.status) : 'Belum dianalisis'}</span>
+    <span className={`asset-exposure-label ${flooded ? 'is-exposed' : exposure?.status==='unknown'?'is-unknown':''}`}>{flooded && <AlertTriangle size={14}/>} {exposure ? exposureLabel(exposure.status) : 'Belum dianalisis'}</span>
     {terra.dirty && <p className="detail-preview-note">Pratinjau parameter saat ini. Jalankan simulasi untuk menyimpan hasil analisis.</p>}
-    <dl className="asset-details-values"><div><dt><Waves size={15}/>Kedalaman genangan</dt><dd>{exposure?.depthMm == null ? 'N/A' : `${meters(exposure.depthMm)} m`}</dd></div><div><dt><Ruler size={15}/>Tinggi model bangunan</dt><dd>{asset.heightM.toLocaleString('id-ID')} m</dd></div><div><dt><MapPin size={15}/>Koordinat lokal</dt><dd>{asset.x}, {asset.y} m</dd></div></dl>
-    <p className="asset-detail-note">{flooded ? 'Penanda merah menunjukkan bangunan yang terpapar pada skenario ini.' : 'Status mengikuti parameter dan model genangan saat ini.'} Tinggi bangunan merupakan asumsi visual dataset sintetis.</p>
+    <dl className="asset-details-values"><div><dt><Waves size={15}/>Kedalaman skenario</dt><dd>{exposure?.depthMm == null ? 'N/A' : `${meters(exposure.depthMm)} m`}</dd></div><div><dt><Ruler size={15}/>Tinggi dari sumber</dt><dd>{asset.heightM===null?'Belum tersedia':`${asset.heightM.toLocaleString('id-ID')} m`}</dd></div><div><dt><MapPin size={15}/>Koordinat WGS84</dt><dd>{asset.latitude?.toFixed(6)}, {asset.longitude?.toFixed(6)}</dd></div></dl>
+    <p className="asset-detail-note">Footprint dan posisi mengikuti OpenStreetMap. Bentuk vertikal 3D merupakan ilustrasi saat tinggi sumber belum tersedia. Kedalaman berasal dari skenario pada DSM 30 m.</p>
+    {asset.source&&<a className="text-link" href={asset.source.url} target="_blank" rel="noopener noreferrer">Lihat objek di OpenStreetMap</a>}
     <button className="button button-primary full-width" onClick={onConfigure}><SlidersHorizontal size={16}/>Atur skenario</button><Link className="button button-secondary full-width" href="/impact/">Buka analisis dampak</Link>
   </section>;
 }

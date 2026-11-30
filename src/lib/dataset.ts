@@ -1,4 +1,5 @@
 import type { Dataset, Intervention, ScenarioInput, AssetCategory } from './types.ts';
+import eretan from './data/eretan.ts';
 
 export function createDemoDataset(): Dataset {
   const width = 32, height = 24;
@@ -21,6 +22,17 @@ export function createDemoDataset(): Dataset {
 }
 export const DEMO = createDemoDataset();
 export const BASELINE_INPUT: ScenarioInput = { waterLevelMm: 750, subsidenceMm: 100, interventions: [] };
+export const ACTIVE_DATASET = eretan as unknown as Dataset;
+export const ACTIVE_BASELINE_INPUT: ScenarioInput = { waterLevelMm: 0, subsidenceMm: 0, waterDatum: 'EGM2008', interventions: [] };
+export function datasetById(id: string): Dataset | null { return id===ACTIVE_DATASET.id?ACTIVE_DATASET:id===DEMO.id?DEMO:null; }
+export function visualHeight(asset: Dataset['assets'][number]) { return asset.heightM??asset.visualHeightM??3; }
+export function regionLevee(): Intervention {
+  const d=ACTIVE_DATASET;
+  const row=Array.from({length:d.height},(_,r)=>r).find(r=>d.domain.slice(r*d.width,(r+1)*d.width).every(value=>value===1));
+  if(row===undefined)throw new Error('Belum ada jalur tanggul contoh pada daratan dengan data lengkap.');
+  const y=(row+.5)*d.cellSizeM;
+  return {id:crypto.randomUUID(),name:'Tanggul virtual 4 m EGM2008',kind:'levee',coordinates:[[0,y],[d.width*d.cellSizeM,y]],heightMm:4000,enabled:true};
+}
 export function demoLevee(): Intervention {
   return { id: crypto.randomUUID(), name: 'Tanggul perlindungan pesisir', kind: 'levee', coordinates: [[0, 100], [320, 100]], heightMm: 2000, enabled: true };
 }

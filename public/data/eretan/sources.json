@@ -1,0 +1,65 @@
+{
+  "datasetVersion": "eretan-2026.11-v1",
+  "extent": {
+    "originEasting": 176640,
+    "originNorthing": 9300660,
+    "axis": "x east; y south from north-west origin",
+    "cornersWgs84": [
+      [
+        108.07764817220024,
+        -6.318675124114182
+      ],
+      [
+        108.08631650004962,
+        -6.3187237809326575
+      ],
+      [
+        108.08628006208401,
+        -6.3252285780884945
+      ],
+      [
+        108.07761162620591,
+        -6.3251798707874825
+      ]
+    ]
+  },
+  "copyright": [
+    {
+      "id": "copernicus",
+      "title": "Copernicus DEM GLO-30 · DSM",
+      "publisher": "European Union / ESA / DLR / Airbus",
+      "url": "https://copernicus-dem-30m.s3.amazonaws.com/Copernicus_DSM_COG_10_S07_00_E108_00_DEM/Copernicus_DSM_COG_10_S07_00_E108_00_DEM.tif",
+      "metadataUrl": "https://registry.opendata.aws/copernicus-dem/",
+      "license": "Copernicus DEM licence",
+      "licenseUrl": "https://registry.opendata.aws/copernicus-dem/",
+      "attribution": "Copernicus DEM GLO-30, provided under COPERNICUS by the European Union and ESA.",
+      "retrievedAt": "2026-11-29T18:46:59.178Z",
+      "sha256": "c95699e3e888f51dd94b27a28e0efe0e2ab4090322a710050205970bfb2171d1"
+    },
+    {
+      "id": "osm",
+      "title": "Bangunan, jalan, dan garis pantai OpenStreetMap",
+      "publisher": "OpenStreetMap contributors",
+      "url": "https://www.openstreetmap.org/copyright",
+      "license": "ODbL-1.0",
+      "licenseUrl": "https://opendatacommons.org/licenses/odbl/1-0/",
+      "attribution": "© OpenStreetMap contributors",
+      "retrievedAt": "2026-11-29T18:46:59.178Z",
+      "sha256": "29218e767a21cad371a21a2589f4ee69ce00b87ff2013e2893ff4448645764c3"
+    }
+  ],
+  "qualityNotes": [
+    "Elevasi Copernicus GLO-30 adalah permukaan termasuk bangunan dan vegetasi; bukan DTM hasil survei lokal.",
+    "Tinggi bangunan yang tidak tercatat tidak dianggap terukur; tinggi 3D hanya ilustrasi.",
+    "Batimetri belum tersedia; dasar laut 3D ditempatkan pada −2 m hanya untuk visualisasi, bukan hasil pengukuran atau input genangan daratan.",
+    "Sebagian titik bangunan berimpit dengan mask laut dari garis pantai sumber; paparannya tetap tidak diketahui.",
+    "Muka air skenario memakai EGM2008. Datum pasut BMKG belum diikat ke EGM2008, sehingga tidak diterapkan otomatis.",
+    "Cakupan adalah kotak kajian 960 × 720 m, bukan seluruh batas administrasi desa."
+  ],
+  "coastlineSource": "https://www.openstreetmap.org/way/231992630",
+  "demnasAttempt": {
+    "status": "rejected_nodata",
+    "reason": "Sample values were outside the valid elevation range; no synthetic replacement applied.",
+    "service": "https://geoservices.big.go.id/raster/rest/services/DEMNAS/DEM_Indonesia/ImageServer"
+  }
+}

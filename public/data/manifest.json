@@ -1,47 +1,123 @@
 {
-  "id": "d7d97200-84e4-4d8b-9919-32c2400d1001",
-  "mode": "synthetic",
-  "version": "synthetic-1.0.0",
-  "checksum": "1c2be1ccac50f723fe4488cab4175069bc1e65dea1840e3f2a1e5ff3e9a02156",
+  "id": "d7d97200-84e4-4d8b-9919-32c2400d1002",
+  "mode": "real",
+  "version": "eretan-2026.11-v1",
+  "checksum": "2b7d8b997d1f5a4e0cefaf00ef838c293106d2d9295c94066aa00fa3e6e6170c",
   "width": 32,
   "height": 24,
-  "cellSizeM": 10,
-  "horizontalCrs": "LOCAL_DEMO_METRE",
-  "verticalDatum": "LOCAL_DEMO_ZERO",
-  "dataUrl": "/data/synthetic-1.0.0.json",
-  "license": "MIT",
-  "attribution": "TERRA synthetic dataset generator, seed 9041",
+  "cellSizeM": 30,
+  "horizontalCrs": "EPSG:32749",
+  "verticalDatum": "EGM2008",
+  "dataUrl": "/data/eretan/dataset.json",
+  "sources": [
+    {
+      "id": "copernicus",
+      "title": "Copernicus DEM GLO-30 · DSM",
+      "publisher": "European Union / ESA / DLR / Airbus",
+      "url": "https://copernicus-dem-30m.s3.amazonaws.com/Copernicus_DSM_COG_10_S07_00_E108_00_DEM/Copernicus_DSM_COG_10_S07_00_E108_00_DEM.tif",
+      "metadataUrl": "https://registry.opendata.aws/copernicus-dem/",
+      "license": "Copernicus DEM licence",
+      "licenseUrl": "https://registry.opendata.aws/copernicus-dem/",
+      "attribution": "Copernicus DEM GLO-30, provided under COPERNICUS by the European Union and ESA.",
+      "retrievedAt": "2026-11-29T18:46:59.178Z",
+      "sha256": "c95699e3e888f51dd94b27a28e0efe0e2ab4090322a710050205970bfb2171d1"
+    },
+    {
+      "id": "osm",
+      "title": "Bangunan, jalan, dan garis pantai OpenStreetMap",
+      "publisher": "OpenStreetMap contributors",
+      "url": "https://www.openstreetmap.org/copyright",
+      "license": "ODbL-1.0",
+      "licenseUrl": "https://opendatacommons.org/licenses/odbl/1-0/",
+      "attribution": "© OpenStreetMap contributors",
+      "retrievedAt": "2026-11-29T18:46:59.178Z",
+      "sha256": "29218e767a21cad371a21a2589f4ee69ce00b87ff2013e2893ff4448645764c3"
+    }
+  ],
+  "qualityNotes": [
+    "Elevasi Copernicus GLO-30 adalah permukaan termasuk bangunan dan vegetasi; bukan DTM hasil survei lokal.",
+    "Tinggi bangunan yang tidak tercatat tidak dianggap terukur; tinggi 3D hanya ilustrasi.",
+    "Batimetri belum tersedia; dasar laut 3D ditempatkan pada −2 m hanya untuk visualisasi, bukan hasil pengukuran atau input genangan daratan.",
+    "Sebagian titik bangunan berimpit dengan mask laut dari garis pantai sumber; paparannya tetap tidak diketahui.",
+    "Muka air skenario memakai EGM2008. Datum pasut BMKG belum diikat ke EGM2008, sehingga tidak diterapkan otomatis.",
+    "Cakupan adalah kotak kajian 960 × 720 m, bukan seluruh batas administrasi desa."
+  ],
   "baselineExpected": {
-    "inputHash": "3133cec712b7294a329f0c6434b0744f70e43241d55a83410bd75fe9832f7167",
-    "resultChecksum": "2e68a15d87dc47fd00cba46c6b378dc4a8385067e629b41b34104d87f47e95dd",
+    "inputHash": "00511336877db130591f6058abd944281fb83a6b1b706fb641d62be02f25eedf",
+    "resultChecksum": "a22409559547133cae6afac8efe9ffdaa9ef7411ae1a4b8515eed4c2a93f4839",
     "metrics": {
-      "areaInundatedM2": 26400,
-      "areaValidM2": 67100,
-      "areaUnknownM2": 200,
-      "exposedBuildings": 14,
-      "exposedFacilities": 3,
-      "unknownAssets": 0,
-      "maxDepthMm": 1135,
-      "meanDepthMm": 464.3068181818182,
-      "inundatedCells": 264,
-      "totalBuildings": 40,
-      "totalFacilities": 6
+      "areaInundatedM2": 0,
+      "areaValidM2": 495900,
+      "areaUnknownM2": 0,
+      "exposedBuildings": 0,
+      "exposedFacilities": 0,
+      "unknownAssets": 3,
+      "maxDepthMm": 0,
+      "meanDepthMm": null,
+      "inundatedCells": 0,
+      "totalBuildings": 1527,
+      "totalFacilities": 4
+    }
+  },
+  "highWaterExpected": {
+    "input": {
+      "waterLevelMm": 3000,
+      "subsidenceMm": 0,
+      "waterDatum": "EGM2008",
+      "interventions": []
+    },
+    "metrics": {
+      "areaInundatedM2": 236700,
+      "areaValidM2": 495900,
+      "areaUnknownM2": 0,
+      "exposedBuildings": 228,
+      "exposedFacilities": 1,
+      "unknownAssets": 3,
+      "maxDepthMm": 2500,
+      "meanDepthMm": 1513.3726235741444,
+      "inundatedCells": 263,
+      "totalBuildings": 1527,
+      "totalFacilities": 4
     }
   },
   "alternativeExpected": {
-    "resultChecksum": "46135d112031245f470240add9801385acc84e6348841a7462d71d4d7f6772b3",
+    "input": {
+      "waterLevelMm": 3000,
+      "subsidenceMm": 0,
+      "waterDatum": "EGM2008",
+      "interventions": [
+        {
+          "id": "743c3d16-f1c7-4e64-84e3-e3ca44585dab",
+          "name": "Tanggul virtual 4 m EGM2008",
+          "kind": "levee",
+          "coordinates": [
+            [
+              0,
+              255
+            ],
+            [
+              960,
+              255
+            ]
+          ],
+          "heightMm": 4000,
+          "enabled": true
+        }
+      ]
+    },
+    "resultChecksum": "217348c18807bc4302a00e63a00668e28a27a4584287b0c908ea86ea6d862230",
     "metrics": {
-      "areaInundatedM2": 19100,
-      "areaValidM2": 67100,
-      "areaUnknownM2": 200,
-      "exposedBuildings": 8,
-      "exposedFacilities": 2,
-      "unknownAssets": 0,
-      "maxDepthMm": 1135,
-      "meanDepthMm": 578.1361256544502,
-      "inundatedCells": 191,
-      "totalBuildings": 40,
-      "totalFacilities": 6
+      "areaInundatedM2": 31500,
+      "areaValidM2": 495900,
+      "areaUnknownM2": 0,
+      "exposedBuildings": 14,
+      "exposedFacilities": 0,
+      "unknownAssets": 3,
+      "maxDepthMm": 2500,
+      "meanDepthMm": 1397.6571428571428,
+      "inundatedCells": 35,
+      "totalBuildings": 1527,
+      "totalFacilities": 4
     }
   }
 }

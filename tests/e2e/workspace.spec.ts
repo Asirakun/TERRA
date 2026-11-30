@@ -1,5 +1,7 @@
 import { test, expect } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
+import { ACTIVE_DATASET } from '../../src/lib/dataset';
+import manifest from '../../public/data/manifest.json';
 
 test('complete A/B workflow, actual PDF/CSV/JSON, reload and provenance', async ({ page }) => {
   // This scenario traverses several routes, exports three formats, and rebuilds
@@ -9,15 +11,16 @@ test('complete A/B workflow, actual PDF/CSV/JSON, reload and provenance', async 
   await page.goto('/');
   await expect(page.getByRole('heading', { name: 'Ruang eksplorasi iklim', exact: true })).toBeVisible();
   await expect(page.locator('canvas')).toBeVisible();
-  await expect(page.locator('canvas')).toHaveAttribute('data-models-loaded', '18', { timeout: 45000 });
+  await expect(page.locator('canvas')).toHaveAttribute('data-scene-ready', 'true', { timeout: 45000 });
   await page.getByRole('button', { name: 'Jeda animasi', exact: true }).click();
-  await expect(page.locator('.metric-card').first().locator('.metric-value')).toContainText('2,64');
+  await expect(page.locator('.metric-card').first().locator('.metric-value')).toContainText('0,00');
   await page.screenshot({ path: 'test-results/overview-desktop.png', fullPage: true });
   await page.getByRole('button', { name: '2D', exact: true }).click();
   await expect(page.getByRole('button', { name: '2D', exact: true })).toHaveAttribute('aria-pressed', 'true');
   await page.getByRole('button', { name: 'Atur layer peta', exact: true }).click();
   await page.getByLabel('Warna elevasi', { exact: true }).check();
   await page.getByRole('button', { name: 'Tutup pengaturan layer', exact: true }).click();
+  await page.locator('#active-scenario').selectOption({label:'Muka Air Tinggi'});
   await page.getByRole('button', { name: 'Duplikat', exact: true }).click();
   await expect(page.getByText('Parameter berubah', { exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Ubah nama', exact: true }).click();
@@ -25,11 +28,11 @@ test('complete A/B workflow, actual PDF/CSV/JSON, reload and provenance', async 
   await page.getByRole('button', { name: 'Simpan nama', exact: true }).click();
   await page.getByRole('link', { name: 'Studio Mitigasi', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Rancang intervensi', exact: true })).toBeVisible();
-  await page.getByRole('button', { name: 'Tanggul lintang pesisir Puncak 2 m · baris 100 m', exact: true }).click();
-  await expect(page.getByText('Tanggul perlindungan pesisir', { exact: true })).toBeVisible();
-  await page.getByRole('button', { name: 'Ubah Tanggul perlindungan pesisir', exact: true }).click();
+  await page.getByRole('button', { name: 'Tanggul lintang pesisir Puncak 4 m EGM2008 · baris 255 m', exact: true }).click();
+  await expect(page.getByText('Tanggul virtual 4 m EGM2008', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Ubah Tanggul virtual 4 m EGM2008', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Ubah intervensi', exact: true })).toBeVisible();
-  await page.getByRole('textbox', { name: 'Tinggi intervensi (m)', exact: true }).fill('2,20');
+  await page.getByRole('textbox', { name: 'Tinggi intervensi (m)', exact: true }).fill('4,20');
   await page.getByRole('button', { name: 'Simpan perubahan', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Rancang intervensi', exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Jalankan skenario', exact: true }).click();
@@ -37,6 +40,7 @@ test('complete A/B workflow, actual PDF/CSV/JSON, reload and provenance', async 
   await page.getByRole('button', { name: 'Simpan skenario', exact: true }).click();
   await expect(page.getByRole('status').filter({ hasText: 'Skenario disimpan' })).toBeVisible();
   await page.getByRole('link', { name: 'Perbandingan', exact: true }).click();
+  await page.getByLabel('Skenario A', { exact: true }).selectOption({ label: 'Muka Air Tinggi' });
   await page.getByLabel('Skenario B', { exact: true }).selectOption({ label: 'Adaptasi Uji Browser' });
   await expect(page.getByText('Dataset & metode kompatibel', { exact: true })).toBeVisible();
   await expect(page.locator('.compare-metrics')).toContainText('-');
@@ -55,7 +59,10 @@ test('complete A/B workflow, actual PDF/CSV/JSON, reload and provenance', async 
   const json = await jsonPromise; await json.saveAs('test-results/inputs.json');
   const input = JSON.parse(await readFile('test-results/inputs.json', 'utf8'));
   expect(input.schemaVersion).toBe('terra-inputs-v1'); expect(input.input.interventions).toHaveLength(1); expect(input.provenance.inputHash).toHaveLength(64);
-  expect(input.input.interventions[0].heightMm).toBe(2200);
+  expect(input.input.interventions[0].heightMm).toBe(4200);
+  expect(input.datasetId).toBe(ACTIVE_DATASET.id); expect(input.mode).toBe('real');
+  expect(input.input.waterDatum).toBe('EGM2008'); expect(input.sources.some((s:{license:string})=>s.license==='ODbL-1.0')).toBe(true);
+  expect(input.provenance.datasetChecksum).toBe(manifest.checksum);
   await page.getByRole('button', { name: 'Ekspor hasil', exact: true }).click();
   await page.getByRole('radio', { name: 'Data CSV Metrik atau daftar paparan aset', exact: true }).check();
   const csvPromise = page.waitForEvent('download'); await page.getByRole('button', { name: 'Unduh laporan', exact: true }).click();
@@ -74,16 +81,16 @@ test('complete A/B workflow, actual PDF/CSV/JSON, reload and provenance', async 
   await expect(page.locator('#active-scenario')).toContainText('Adaptasi Uji Browser');
   await expect(page.locator('#active-scenario option:checked')).toHaveText('Adaptasi Uji Browser');
   await page.getByRole('link', { name: 'Analisis Dampak', exact: true }).click();
-  await page.getByRole('textbox', { name: 'Cari aset', exact: true }).fill('Puskesmas');
+  await page.getByRole('textbox', { name: 'Cari aset', exact: true }).fill('At- Taufiq');
   await expect(page.locator('.data-table tbody tr')).toHaveCount(1);
-  await page.getByRole('button', { name: 'Lihat Puskesmas Bahari di peta', exact: true }).click();
-  await expect(page.locator('.asset-details')).toContainText('Puskesmas Bahari');
+  await page.getByRole('button', { name: 'Lihat At- Taufiq di peta', exact: true }).click();
+  await expect(page.locator('.asset-details')).toContainText('At- Taufiq');
   await page.getByRole('link', { name: /^Skenario Saya/ }).click();
   await page.getByLabel('Impor paket JSON TERRA', { exact: true }).setInputFiles('test-results/inputs.json');
   await expect(page.getByRole('status').filter({ hasText: 'Input diimpor.' })).toBeVisible();
   await page.getByRole('button', { name: 'Perbarui analisis', exact: false }).click();
   await expect(page.getByRole('status').filter({ hasText: 'Simulasi selesai.' })).toBeVisible();
-  await expect(page.locator('.metric-card').first().locator('.metric-value')).toContainText('1,91');
+  await expect(page.locator('.metric-card').first().locator('.metric-value')).toContainText('3,15');
   expect(errors).toEqual([]);
 });
 
@@ -121,8 +128,8 @@ test('mobile navigation, responsive pages, keyboard dialog and asset filtering',
   await page.getByRole('textbox', { name: 'Cari aset', exact: true }).fill('tidak ada hasil');
   await expect(page.getByRole('heading', { name: 'Tidak ada aset yang sesuai', exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Bersihkan filter', exact: true }).click();
-  await page.getByRole('combobox', { name: 'Kategori aset', exact: true }).selectOption('health');
-  await expect(page.locator('.data-table tbody tr')).toHaveCount(2);
+  await page.getByRole('combobox', { name: 'Kategori aset', exact: true }).selectOption('worship');
+  await expect(page.locator('.data-table tbody tr')).toHaveCount(4);
   await page.screenshot({ path: 'test-results/impact-mobile.png', fullPage: true });
   await page.goto('/'); await expect(page.getByRole('heading', { name: 'Ruang eksplorasi iklim', exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Profil dan penyimpanan', exact: true }).click();

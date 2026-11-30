@@ -4,7 +4,7 @@ import * as THREE from 'three';
  * dock. Navigation always reserves the same strip so expanding it cannot pan
  * or shrink the map. Heights stay in true metres.
  */
-export function fitDistrict(camera: THREE.OrthographicCamera, target: THREE.Vector3, width: number, height: number, immersive: boolean, desktopLayout = width > 850) {
+export function fitDistrict(camera: THREE.OrthographicCamera, target: THREE.Vector3, width: number, height: number, immersive: boolean, desktopLayout = width > 850, districtWidth=320,districtHeight=240) {
   const desktop = immersive && desktopLayout;
   const left = desktop ? 151 + 14 : 14;
   const right = width - (desktop ? 365 + 14 : 14);
@@ -14,7 +14,7 @@ export function fitDistrict(camera: THREE.OrthographicCamera, target: THREE.Vect
   camera.lookAt(target); camera.updateMatrixWorld();
   const inverse = camera.quaternion.clone().invert();
   const bounds = new THREE.Box3();
-  for (const x of [-160, 160]) for (const y of [-7, 10]) for (const z of [-120, 120]) {
+  for (const x of [-districtWidth/2, districtWidth/2]) for (const y of [-7, 20]) for (const z of [-districtHeight/2, districtHeight/2]) {
     bounds.expandByPoint(new THREE.Vector3(x, y, z).applyQuaternion(inverse));
   }
   const size = bounds.getSize(new THREE.Vector3()), center = bounds.getCenter(new THREE.Vector3());

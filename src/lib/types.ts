@@ -8,13 +8,19 @@ export interface Asset {
   isPublicFacility: boolean;
   x: number;
   y: number;
-  heightM: number;
+  heightM: number | null;
+  visualHeightM?: number;
+  heightStatus?: 'source_tag' | 'unavailable';
+  longitude?: number;
+  latitude?: number;
+  footprint?: Point[];
+  source?: { provider: string; featureId: string; version?: number; updatedAt?: string; url: string };
 }
 export interface Dataset {
   id: string;
   name: string;
   version: string;
-  mode: 'synthetic';
+  mode: 'synthetic' | 'real';
   crs: string;
   verticalDatum: string;
   width: number;
@@ -23,6 +29,14 @@ export interface Dataset {
   elevations: number[];
   domain: number[];
   assets: Asset[];
+  georeference?: { originEasting: number; originNorthing: number; axis: string; cornersWgs84: Point[] };
+  terrainKind?: 'DSM' | 'DTM';
+  sourceResolutionM?: number;
+  bathymetryAvailable?: boolean;
+  roads?: { id: string; name: string | null; classification: string; widthM: number | null; points: Point[]; sourceUrl: string }[];
+  trees?: { id: string; point: Point }[];
+  qualityNotes?: string[];
+  sources?: { id: string; title: string; publisher: string; url: string; metadataUrl?: string; license: string; licenseUrl: string; attribution: string; retrievedAt: string; sha256: string }[];
 }
 export interface Intervention {
   id: string;
@@ -33,6 +47,7 @@ export interface Intervention {
   enabled: boolean;
 }
 export interface ScenarioInput {
+  waterDatum?: string;
   waterLevelMm: number;
   subsidenceMm: number;
   interventions: Intervention[];

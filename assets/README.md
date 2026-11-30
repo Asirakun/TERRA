@@ -1,5 +1,7 @@
 # Pipeline aset TERRA
 
+**Status kawasan nyata:** renderer Eretan membuat geometri bangunan dari footprint OpenStreetMap di `src/lib/real-scene.ts`. Footprint tidak diperbesar atau dipindah. Tinggi yang tidak tersedia ditampilkan sebagai ilustrasi. Scene native 40 bangunan, placement, kolam dan jalan prosedural di folder ini adalah arsip demo sintetis; tidak dipakai sebagai posisi infrastruktur Eretan. Library GLB tetap dipakai untuk intervensi virtual dan aset yang mempunyai posisi sumber.
+
 Generator ini benar-benar dijalankan menggunakan **Blender 5.3.0** (`D:\blender.exe`, build `02f0899d78e3`). Semua model dibuat dari geometri prosedural asli; gambar referensi pengguna menjadi acuan gaya, bukan tekstur yang ditempel pada model.
 
 ## Membuka dan menghasilkan ulang

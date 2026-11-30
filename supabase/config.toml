@@ -15,4 +15,6 @@ enabled = true
 sql_paths = ["./seed.sql"]
 
 [functions.verify-run]
+# Retain gateway validation as deployed. The handler additionally validates the
+# session with auth.getUser() before privileged access and checks ownership.
 verify_jwt = true

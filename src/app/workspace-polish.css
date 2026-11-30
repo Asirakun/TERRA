@@ -159,6 +159,28 @@
  .coastal-dock-content>[role=tabpanel] { animation:none; }
 }
 .map-quality select { max-width:102px; height:34px; border:1px solid #dbe7f6; border-radius:7px; color:#53779e; background:#fff; padding:0 7px; font:inherit; font-size:11px; cursor:pointer; }
+.map-data-attribution { position:absolute; bottom:3px; left:14px; z-index:6; display:flex; gap:5px; color:#587ba1; background:#eaf5fce8; padding:1px 4px; border-radius:3px; font-size:8px; line-height:1.6; }
+.map-data-attribution a:hover { text-decoration:underline; }
+.real-data-limitations { margin-top:20px; padding:24px; color:#5d7da0; }
+.real-data-limitations h2 { margin:18px 0 10px; color:#2f587f; }
+.real-data-limitations h2:first-child { margin-top:0; }
+.real-data-limitations p,.real-data-limitations li { font-size:13px; line-height:1.9; }
+.real-data-limitations ul { padding-left:20px; }
+.regional-data-panel { margin-top:20px; }
+.regional-data-panel h2 { display:flex; align-items:center; gap:8px; }
+.regional-panel-body { padding:0 24px 24px; color:#5f7e9f; font-size:13px; }
+.regional-panel-body>.eyebrow { margin-top:18px; font-size:10px; }
+.regional-conditions-grid { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:12px; margin:14px 0; }
+.regional-conditions-grid>span { padding:12px; background:#f3f7fd; border-radius:8px; font-size:11px; }
+.regional-conditions-grid strong { display:block; margin-top:7px; font-size:14px; color:#315e8c; }
+.assembly-point { padding:12px 0; border-bottom:1px solid #e4edf7; }
+.assembly-point strong,.assembly-point small,.assembly-point>a { display:block; }
+.assembly-point small { color:#839ab1; margin:5px 0 10px; }
+.asset-exposure-label.is-unknown { color:#6d8095; background:#edf1f5; }
+@media(max-width:800px) {
+ .map-immersive .map-data-attribution { bottom:68px; left:12px; font-size:7px; }
+ .regional-conditions-grid { grid-template-columns:1fr 1fr; }
+}
 .scene-fps { position:absolute; z-index:3; left:28px; top:139px; color:#6b89a7; font-size:10px; font-variant-numeric:tabular-nums; pointer-events:none; }
 .unknown-area-anchor { position:absolute; z-index:4; left:0; top:0; width:0; height:0; pointer-events:none; }
 .unknown-area-anchor[hidden] { display:none; }

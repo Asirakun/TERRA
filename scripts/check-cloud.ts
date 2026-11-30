@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
-import { DEMO, BASELINE_INPUT } from '../src/lib/dataset';
+import { ACTIVE_DATASET as DEMO, ACTIVE_BASELINE_INPUT as BASELINE_INPUT } from '../src/lib/dataset';
 import { createRun } from '../src/lib/simulation/engine';
 
 async function main() {
@@ -9,7 +9,7 @@ async function main() {
   if(!url||!key||credentials.some(c=>!c.email||!c.password))throw new Error('Isi .env.cloud.local sesuai docs/SETUP_SUPABASE.md menggunakan dua akun uji terverifikasi. Cloud belum diuji.');
   const client=()=>createClient(url,key,{auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false}});
   const anonymous=client(),a=client(),b=client();
-  const anonymousRead=await anonymous.rpc('load_own_scenarios');assert.ok(anonymousRead.error,'Anonymous caller unexpectedly read private RPC');
+  const anonymousRead=await anonymous.rpc('load_region_scenarios',{p_dataset_version_id:DEMO.id});assert.ok(anonymousRead.error,'Anonymous caller unexpectedly read private RPC');
   for(const[index,session]of [a,b].entries()){
     const credential=credentials[index];const result=await session.auth.signInWithPassword({email:credential.email!,password:credential.password!});
     assert.ok(!result.error&&result.data.user?.email_confirmed_at,`Akun uji ${index===0?'A':'B'} harus dapat masuk dan sudah mengonfirmasi email.`);
@@ -18,9 +18,9 @@ async function main() {
     const userA=(await a.auth.getUser()).data.user!,userB=(await b.auth.getUser()).data.user!;assert.notEqual(userA.id,userB.id,'Use two different test accounts');
     const {data:published,error:datasetError}=await anonymous.from('dataset_versions').select('id,manifest_sha256').eq('id',DEMO.id).single();assert.ifError(datasetError);assert.ok(published);
     async function save(session:SupabaseClient,label:string){
-      const clientId=crypto.randomUUID(),idempotencyKey=crypto.randomUUID(),parameters={p_client_id:clientId,p_name:`QA ${label} ${new Date().toISOString()}`,p_description:'Automated cloud isolation check; dedicated test account.',p_input:BASELINE_INPUT,p_expected_version:null,p_idempotency_key:idempotencyKey};
-      const result=await session.rpc('save_scenario_revision',parameters);assert.ifError(result.error);assert.ok(result.data?.revision_id);
-      const replay=await session.rpc('save_scenario_revision',parameters);assert.ifError(replay.error);assert.equal(replay.data.revision_id,result.data.revision_id,'Save replay created another revision');
+      const clientId=crypto.randomUUID(),idempotencyKey=crypto.randomUUID(),parameters={p_dataset_version_id:DEMO.id,p_client_id:clientId,p_name:`QA ${label} ${new Date().toISOString()}`,p_description:'Automated cloud isolation check; dedicated test account.',p_input:BASELINE_INPUT,p_expected_version:null,p_idempotency_key:idempotencyKey};
+      const result=await session.rpc('save_region_scenario_revision',parameters);assert.ifError(result.error);assert.ok(result.data?.revision_id);
+      const replay=await session.rpc('save_region_scenario_revision',parameters);assert.ifError(replay.error);assert.equal(replay.data.revision_id,result.data.revision_id,'Save replay created another revision');
       return {...result.data,clientId};
     }
     const savedA=await save(a,'A'),savedB=await save(b,'B');
@@ -37,7 +37,7 @@ async function main() {
     const verified=await a.functions.invoke('verify-run',request);assert.ifError(verified.error);assert.equal(verified.data?.data?.verification,'cloud_verified');
     const local=await createRun(DEMO,BASELINE_INPUT);assert.equal(verified.data.data.inputHash,local.inputHash);assert.equal(verified.data.data.resultChecksum,local.resultChecksum);assert.equal(published.manifest_sha256,local.datasetChecksum);
     const replay=await a.functions.invoke('verify-run',request);assert.ifError(replay.error);assert.equal(replay.data?.data?.id,verified.data.data.id,'Replay created a second computed run');
-    const loaded=await b.rpc('load_own_scenarios');assert.ifError(loaded.error);assert.ok(loaded.data.some((s:{id:string})=>s.id===savedB.clientId));assert.ok(!loaded.data.some((s:{id:string})=>s.id===savedA.clientId));
+    const loaded=await b.rpc('load_region_scenarios',{p_dataset_version_id:DEMO.id});assert.ifError(loaded.error);assert.ok(loaded.data.some((s:{id:string})=>s.id===savedB.clientId));assert.ok(!loaded.data.some((s:{id:string})=>s.id===savedA.clientId));
     console.log('PASS: two confirmed accounts; private RLS isolation; immutable inputs; forged writes denied; service RPC denied; foreign run 404; server checksum matches; idempotent replay. Two QA scenarios remain on the test accounts.');
   } finally {await Promise.allSettled([a.auth.signOut(),b.auth.signOut()]);}
 }

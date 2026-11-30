@@ -93,7 +93,8 @@ export function validateIntervention(dataset: Dataset, item: Intervention): void
 export function validate(dataset: Dataset, input: ScenarioInput, enforceParameterStep = true): void {
   const n = dataset.width * dataset.height;
   if (!Number.isInteger(dataset.width) || !Number.isInteger(dataset.height) || dataset.width <= 0 || dataset.height <= 0 || n > 250000 || dataset.elevations.length !== n || dataset.domain.length !== n || !Number.isFinite(dataset.cellSizeM) || dataset.cellSizeM <= 0) fail('INVALID_DATASET', 'Ukuran atau format dataset tidak valid.');
-  if (dataset.verticalDatum !== 'LOCAL_DEMO_ZERO') fail('DATUM_MISMATCH', 'Datum muka air dan elevasi belum kompatibel.');
+  const waterDatum=input.waterDatum??'LOCAL_DEMO_ZERO';
+  if (dataset.verticalDatum !== waterDatum || !['LOCAL_DEMO_ZERO','EGM2008'].includes(waterDatum)) fail('DATUM_MISMATCH', 'Datum muka air dan elevasi belum kompatibel. Pasut BMKG tidak diterapkan tanpa ikatan datum.');
   if (!dataset.domain.includes(2)) fail('NO_OCEAN_SEED', 'Dataset tidak memiliki sumber air laut.');
   if (!dataset.domain.includes(1)) fail('NO_VALID_LAND', 'Dataset tidak memiliki daratan valid.');
   if (!dataset.elevations.every(v => Number.isInteger(v) && v > -2147483648 && v <= 2147483647) || !dataset.domain.every(x => [0, 1, 2, 3].includes(x))) fail('INVALID_DATASET', 'Nilai elevasi atau mask domain tidak valid.');
@@ -141,7 +142,7 @@ export function simulate(dataset: Dataset, input: ScenarioInput): SimulationOutp
     return { assetId: asset.id, status: !known ? 'unknown' as const : mask[i] === 2 ? 'exposed' as const : 'not_exposed' as const, depthMm: known ? depth[i] : null };
   });
   const exposed = new Set(exposure.filter(x => x.status === 'exposed').map(x => x.assetId));
-  const warnings = ['Data sintetis untuk demonstrasi; bukan peta risiko aktual suatu wilayah.', 'Model statis tidak menghitung waktu datang, aliran, gelombang, atau kegagalan tanggul.'];
+  const warnings = [dataset.mode==='real'?'Data pemetaan nyata; muka air dan penurunan tanah adalah parameter skenario, bukan pengamatan kondisi saat ini.':'Data sintetis untuk demonstrasi; bukan peta risiko aktual suatu wilayah.', 'Model statis tidak menghitung waktu datang, aliran, gelombang, atau kegagalan tanggul.',...(dataset.qualityNotes??[])];
   if (unknown) warnings.push(`${unknown} sel NoData dapat memengaruhi konektivitas; area ini tidak dianggap kering.`);
   if (input.interventions.some(x => x.enabled)) warnings.push('Tanggul adalah penghalang ideal selebar minimal satu sel. Model tidak menilai redistribusi air atau keamanan struktur.');
   if (Array.from(mask).some((v, i) => v === 2 && (i % w === 0 || i % w === w - 1 || i >= n - w))) warnings.push('Genangan menyentuh batas domain nonlaut; hasil sensitif terhadap batas model.');
@@ -155,7 +156,7 @@ export function simulate(dataset: Dataset, input: ScenarioInput): SimulationOutp
   } };
 }
 export function canonicalInput(input: ScenarioInput) {
-  return { waterLevelMm: input.waterLevelMm, subsidenceMm: input.subsidenceMm, interventions: input.interventions.filter(x => x.enabled).map(x => ({ kind: x.kind, heightMm: x.heightMm, coordinates: x.coordinates.map(p => p.map(v => Math.round(v * 100) / 100)) })).sort((a, b) => canonical(a).localeCompare(canonical(b), 'en')) };
+  return { ...(input.waterDatum?{waterDatum:input.waterDatum}:{}),waterLevelMm: input.waterLevelMm, subsidenceMm: input.subsidenceMm, interventions: input.interventions.filter(x => x.enabled).map(x => ({ kind: x.kind, heightMm: x.heightMm, coordinates: x.coordinates.map(p => p.map(v => Math.round(v * 100) / 100)) })).sort((a, b) => canonical(a).localeCompare(canonical(b), 'en')) };
 }
 export async function createRun(dataset: Dataset, input: ScenarioInput): Promise<SimulationRun> {
   validate(dataset, input);

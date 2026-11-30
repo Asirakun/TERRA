@@ -2,7 +2,7 @@ import { readFile, readdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
 const lock = JSON.parse(await readFile('package-lock.json', 'utf8'));
-const notices = ['TERRA — Third-party dependency notices', 'Generated from the installed package-lock.json; development tools are included.'];
+const notices = ['TERRA — Third-party dependency notices', 'Generated from the installed package-lock.json; development tools are included.', 'Geographic data retain their own licenses. See public/data/eretan/LICENSE.md for OpenStreetMap ODbL, Copernicus DEM, BMKG and BPBD notices.'];
 let included = 0;
 for (const location of Object.keys(lock.packages).filter(path => path.includes('node_modules/')).sort()) {
   let pkg;

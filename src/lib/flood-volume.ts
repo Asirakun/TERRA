@@ -18,7 +18,10 @@ export function floodVolume(dataset: Dataset, mask: number[], elevations: number
   const { width, height, cellSizeM: size } = dataset;
   const output: FloodVolumeData = { positions: [], ground: [], top: [], face: [], wetCells: 0, contactPatches: showLandWater?contacts.length:0 };
   const wet = (i: number) => i >= 0 && i < width * height && (dataset.domain[i] === 2 || (showLandWater && dataset.domain[i] === 1 && mask[i] === 2));
-  const bed = (i: number) => (dataset.domain[i] === 2 ? dataset.elevations[i] : elevations[i]) / 1000;
+  // Copernicus ocean pixels are flattened to zero, not measured bathymetry.
+  // A shallow graphical sea base closes the 3D water volume without inventing
+  // a bathymetric value in the dataset or in any land-depth calculation.
+  const bed = (i: number) => dataset.domain[i]===2&&dataset.bathymetryAvailable===false?-2:(dataset.domain[i] === 2 ? dataset.elevations[i] : elevations[i]) / 1000;
   type Vertex = [number, number, number, number]; // x, z, bed elevation, follows surface
   const quad = (vertices: Vertex[], face: number) => {
     for (const index of [0, 1, 2, 0, 2, 3]) {

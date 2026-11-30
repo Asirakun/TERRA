@@ -3,28 +3,20 @@ import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import type { AddressInfo } from 'node:net';
 
-test('missing elevations have a labelled hatch rather than an unexplained dry concrete pad',async({page})=>{
+test('Eretan has complete elevation coverage and does not reuse synthetic infrastructure',async({page})=>{
   await page.goto('/');const canvas=page.locator('canvas');
-  await expect(canvas).toHaveAttribute('data-models-loaded','18',{timeout:45000});
-  await expect(canvas).toHaveAttribute('data-unknown-cells','2');
-  await expect(canvas).toHaveAttribute('data-unknown-style','hatched');
-  await page.getByRole('button',{name:'Jeda animasi',exact:true}).click();
-  await page.getByRole('textbox',{name:'Muka air skenario (m)',exact:true}).fill('5,00');
-  await expect(canvas).toHaveAttribute('data-retention-status','submerged');
+  await expect(canvas).toHaveAttribute('data-scene-ready','true',{timeout:45000});
+  await expect(canvas).toHaveAttribute('data-dataset-mode','real');
+  await expect(canvas).toHaveAttribute('data-unknown-cells','0');
+  await expect(canvas).toHaveAttribute('data-building-count','1527');
+  expect(await canvas.getAttribute('data-retention-status')).toBeNull();
+  await expect(page.getByRole('button',{name:'Penjelasan area tanpa data elevasi',exact:true})).toHaveCount(0);
   await page.getByRole('button',{name:'2D',exact:true}).click();
   await expect(canvas).toHaveAttribute('data-camera-transition','idle');
-  const label=page.getByRole('button',{name:'Penjelasan area tanpa data elevasi',exact:true});
-  await expect(label).toBeVisible();await label.click();
-  await expect(page.getByRole('note')).toContainText('Data elevasi belum tersedia');
-  await expect(page.getByRole('note')).toContainText('200 m²');
-  await page.screenshot({path:'test-results/unknown-area-labelled.png'});
-  await page.getByRole('button',{name:'Tutup penjelasan area tanpa data',exact:true}).click();
-  await page.getByRole('button',{name:'3D',exact:true}).click();
-  await expect(canvas).toHaveAttribute('data-camera-transition','idle');
-  await expect(label).toBeVisible();
+  await expect(page.getByRole('link',{name:'© OpenStreetMap contributors',exact:true})).toBeVisible();
 });
 
-test('a cached pre-deployment layout is revalidated before placing the retention basin',async({page,baseURL})=>{
+test('the intervention asset kit revalidates a cached layout after deployment',async({page,baseURL})=>{
   const layout=JSON.parse(await readFile('public/models/terra/placement.json','utf8'));
   const previous=structuredClone(layout);previous.infrastructure.find((item:{asset:string})=>item.asset==='retention').x=300;
   let stale=true,layoutRequests=0;
@@ -57,6 +49,6 @@ test('a cached pre-deployment layout is revalidated before placing the retention
     const loaded=await(await fresh).json();
     expect(loaded.infrastructure.find((item:{asset:string})=>item.asset==='retention').x).toBe(280);
     expect(layoutRequests).toBeGreaterThanOrEqual(2);
-    await expect(page.locator('canvas')).toHaveAttribute('data-models-loaded','18',{timeout:45000});
+    await expect(page.locator('canvas')).toHaveAttribute('data-scene-ready','true',{timeout:45000});
   }finally{server.closeAllConnections();await new Promise<void>((resolve,reject)=>server.close(error=>error?reject(error):resolve()));}
 });

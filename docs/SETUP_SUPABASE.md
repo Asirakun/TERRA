@@ -39,9 +39,9 @@ npm run cloud:seed
 npx supabase@3.4.0 db push --remote --include-seed
 ```
 
-CLI menerapkan migration berurutan dari `supabase/migrations/`, lalu seed sintetis. Pada CLI 3, **`--remote` wajib untuk target proyek cloud**; tanpa flag tersebut target default adalah database lokal. Jika diminta konfirmasi, cocokkan file migration dengan repositori dan pastikan proyek tujuan benar. Jangan menjalankan reset database pada proyek produksi.
+CLI menerapkan migration berurutan dari `supabase/migrations/`, termasuk dataset Eretan; seed sintetis lama dipertahankan untuk kompatibilitas revisi. Pada CLI 3, **`--remote` wajib untuk target proyek cloud**; tanpa flag tersebut target default adalah database lokal. Jika diminta konfirmasi, cocokkan file migration dengan repositori dan pastikan proyek tujuan benar. Jangan menjalankan reset database pada proyek produksi.
 
-Setelah berhasil, periksa Table Editor: `profiles`, `regions`, `dataset_versions`, `dataset_sources`, `assets`, `scenarios`, `scenario_revisions`, `interventions`, `simulation_runs`, dan tabel pendukung sudah tersedia. Seed mengisi satu dataset sintetis serta 40 aset. RLS aktif untuk membatasi data pribadi per akun. Bucket `terra-private` bersifat privat.
+Setelah berhasil, periksa Table Editor: `profiles`, `regions`, `dataset_versions`, `dataset_sources`, `assets`, `scenarios`, `scenario_revisions`, `interventions`, `simulation_runs`, dan tabel pendukung sudah tersedia. Migration Eretan menambahkan 1.527 aset dan dataset nyata. Seed lama mempertahankan fixture sintetis untuk revisi terdahulu. RLS aktif untuk membatasi data pribadi per akun. Bucket `terra-private` bersifat privat.
 
 ## 4. Atur autentikasi
 
@@ -67,9 +67,9 @@ npx supabase@3.4.0 secrets set TERRA_ALLOWED_ORIGIN=https://nama-proyek.netlify.
 npx supabase@3.4.0 functions deploy verify-run --use-api
 ```
 
-Konfigurasi `verify_jwt = true` dipertahankan. Fungsi juga memeriksa sesi user, konfirmasi email, kepemilikan revisi, checksum dataset, dan idempotency key sebelum menghitung hasil di server. Secret standar proyek dibaca pada runtime Supabase; jangan menyalinnya ke Netlify sebagai variabel `NEXT_PUBLIC_*`.
+Konfigurasi `verify_jwt = true` mempertahankan pemeriksaan JWT pada gateway. Handler juga memvalidasi Bearer session dengan `auth.getUser()` sebelum akses istimewa. Uji fungsi menggunakan sesi akun terkonfirmasi; perubahan signing key proyek perlu diperiksa terhadap dukungan gateway. Fungsi juga memeriksa sesi user, konfirmasi email, kepemilikan revisi, checksum dataset, dan idempotency key sebelum menghitung hasil di server. Secret standar proyek dibaca pada runtime Supabase; jangan menyalinnya ke Netlify sebagai variabel `NEXT_PUBLIC_*`.
 
-Fungsi memuat engine dan dataset TypeScript yang sama dengan frontend. Saat deploy, jalankan CLI dari root source agar import relatif dapat dibundel bersama. `--use-api` melakukan bundling pada layanan Supabase sehingga deploy fungsi tidak memerlukan Docker lokal. Bila bundling gagal, baca pesan CLI dan periksa semua berkas import; jangan menghapus pemeriksaan JWT sebagai solusi.
+Fungsi memuat engine dan dataset TypeScript yang sama dengan frontend. Saat deploy, jalankan CLI dari root source agar import relatif dapat dibundel bersama. `--use-api` melakukan bundling pada layanan Supabase sehingga deploy fungsi tidak memerlukan Docker lokal. Bila bundling gagal, baca pesan CLI dan periksa semua berkas import; jangan menghapus validasi sesi `auth.getUser()` atau kepemilikan sebagai solusi.
 
 ## 6. Hubungkan frontend lokal
 

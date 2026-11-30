@@ -1,7 +1,7 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import type { Scenario, SimulationRun } from './types';
 import { createRun } from './simulation/engine';
-import { DEMO } from './dataset';
+import { ACTIVE_DATASET as DEMO } from './dataset';
 const url = process.env.NEXT_PUBLIC_SUPABASE_URL?.trim();
 const key = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY?.trim() || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY?.trim();
 export const cloudConfigured = Boolean(url && key);
@@ -19,7 +19,7 @@ export async function saveCloudScenario(scenario: Scenario) {
   if (!user.email_confirmed_at) throw new Error('Verifikasi email terlebih dahulu.');
   const { data: previous, error: readError } = await supabase.from('scenarios').select('version').eq('client_id', scenario.id).is('deleted_at', null).maybeSingle();
   if (readError) throw new Error('Riwayat cloud belum dapat dibaca. Salinan lokal tetap ada.');
-  const { data, error } = await supabase.rpc('save_scenario_revision', { p_client_id: scenario.id, p_name: scenario.name, p_description: scenario.description, p_input: scenario.input, p_expected_version: previous?.version ?? null, p_idempotency_key: crypto.randomUUID() });
+  const { data, error } = await supabase.rpc('save_region_scenario_revision', { p_client_id: scenario.id, p_name: scenario.name, p_description: scenario.description, p_input: scenario.input, p_expected_version: previous?.version ?? null, p_idempotency_key: crypto.randomUUID(),p_dataset_version_id:DEMO.id });
   if (error) throw new Error(error.message.includes('limit') ? 'Batas skenario cloud tercapai.' : 'Skenario belum dapat disinkronkan. Salinan lokal tetap ada.');
   const saved = data as { scenario_id: string; revision_id: string; revision_no: number };
   const verification = await supabase.functions.invoke('verify-run', { body: { revisionId: saved.revision_id }, headers: { 'Idempotency-Key': crypto.randomUUID() } });
@@ -31,7 +31,7 @@ export async function saveCloudScenario(scenario: Scenario) {
 }
 export async function loadCloudScenarios(): Promise<Scenario[]> {
   const supabase = cloudClient(); if (!supabase) throw new Error('Cloud belum tersedia.');
-  const { data, error } = await supabase.rpc('load_own_scenarios');
+  const { data, error } = await supabase.rpc('load_region_scenarios',{p_dataset_version_id:DEMO.id});
   if (error || !Array.isArray(data) || data.length > 50) throw new Error('Skenario akun belum dapat dimuat.');
   return data as Scenario[];
 }

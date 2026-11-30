@@ -13,14 +13,18 @@
     "test:e2e": "playwright test",
     "perf:scene": "node scripts/profile-scene.mjs",
     "dataset:validate": "tsx scripts/validate-dataset.ts",
+    "data:fetch": "node scripts/fetch-eretan-data.mjs",
+    "data:build": "node scripts/build-eretan-data.mjs",
     "env:check": "tsx scripts/check-public-env.ts",
-    "cloud:seed": "tsx scripts/seed-cloud.ts",
+    "cloud:seed": "tsx scripts/seed-real-cloud.ts",
     "test:cloud": "tsx --env-file=.env.cloud.local scripts/check-cloud.ts",
     "release:check": "node scripts/check-release.mjs",
     "postbuild": "node scripts/complete-static-export.mjs",
     "assets:prepare": "tsx scripts/blender/prepare-scene.ts"
   },
-  "engines": { "node": ">=22.0.0 <23" },
+  "engines": {
+    "node": ">=22.0.0 <23"
+  },
   "dependencies": {
     "@fontsource-variable/plus-jakarta-sans": "^5.2.8",
     "@supabase/supabase-js": "^2.80.0",
@@ -40,6 +44,8 @@
     "@types/react": "^19.2.0",
     "@types/react-dom": "^19.2.0",
     "@types/three": "^0.180.0",
+    "geotiff": "^3.0.5",
+    "proj4": "^2.23.0",
     "tsx": "^4.20.6",
     "typescript": "^5.9.3"
   }

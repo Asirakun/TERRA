@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
-import { DEMO, BASELINE_INPUT } from '@/lib/dataset';
+import { ACTIVE_DATASET as DEMO, ACTIVE_BASELINE_INPUT as BASELINE_INPUT, visualHeight } from '@/lib/dataset';
 import { simulate, interventionCells } from '@/lib/simulation/engine';
 import { disposeOwned, loadAssetLibrary, type AssetLibrary } from '@/lib/scene-assets';
 import { floodVolume, alertElevation } from '@/lib/flood-volume';
@@ -11,33 +11,35 @@ import { SceneBatches, pickedAssetId } from '@/lib/scene-batches';
 import { fitDistrict } from '@/lib/scene-framing';
 import { ResolutionBudget, QUALITY_LABELS, type RenderQuality } from '@/lib/render-quality';
 import { unknownRegions, unknownMaskHeight, type UnknownRegion } from '@/lib/unknown-area';
+import { createRealBuildings, clipSegment } from '@/lib/real-scene';
 import type { Intervention, Layers, Point, ScenarioInput, SimulationRun, SimulationOutput } from '@/lib/types';
 
 const EXAGGERATION = 1;
+const COLS=DEMO.width,ROWS=DEMO.height,CELL=DEMO.cellSizeM,MAP_W=COLS*CELL,MAP_H=ROWS*CELL,HALF_W=MAP_W/2,HALF_H=MAP_H/2,RADIUS=Math.max(MAP_W,MAP_H)/320;
 const UNKNOWN_AREA_M2=DEMO.domain.filter(value=>value===3).length*DEMO.cellSizeM**2;
-type Props = { run: SimulationRun | null; previewInput?: ScenarioInput; layers: Layers; interventions: Intervention[]; zoom: number; cameraReset: number; selectedAsset: string | null; onSelect: (id: string) => void; onUnavailable: () => void; motionEnabled?: boolean; immersive?: boolean; zoneBounds?: [number, number, number, number]; viewMode?: 'top' | 'perspective'; drawPoints?: Point[]; drawKind?: string | null; onPoint?: (point: Point) => void; quality?: RenderQuality };
-type Handle = { dirty: boolean; controls: OrbitControls; camera: THREE.OrthographicCamera; update: () => void; select: () => void; setView: (reset?: boolean) => void; draw: () => void };
+type Props = { run: SimulationRun | null; previewInput?: ScenarioInput; layers: Layers; interventions: Intervention[]; zoom: number; cameraReset: number; selectedAsset: string | null; onSelect: (id: string) => void; onUnavailable: () => void; motionEnabled?: boolean; immersive?: boolean; zoneBounds?: [number, number, number, number]; viewMode?: 'top' | 'perspective'; drawPoints?: Point[]; drawKind?: string | null; onPoint?: (point: Point) => void; quality?: RenderQuality;focusRequest?:number };
+type Handle = { dirty: boolean; controls: OrbitControls; camera: THREE.OrthographicCamera; update: () => void; select: () => void; setView: (reset?: boolean) => void; draw: () => void;focus:()=>void };
 function surfaceHeight(elevations: number[], x: number, z: number) {
-  const c=Math.min(31,Math.max(0,Math.floor(x/10))),r=Math.min(23,Math.max(0,Math.floor(z/10))),i=r*32+c;
-  return (DEMO.domain[i]===3?DEMO.elevations[i]:elevations[i])/1000*EXAGGERATION;
+  const c=Math.min(COLS-1,Math.max(0,Math.floor(x/CELL))),r=Math.min(ROWS-1,Math.max(0,Math.floor(z/CELL))),i=r*COLS+c;
+  return DEMO.domain[i]===2&&DEMO.bathymetryAvailable===false?-2:(DEMO.domain[i]===3?DEMO.elevations[i]:elevations[i])/1000*EXAGGERATION;
 }
 function terrainGeometry(elevations: number[], elevationLayer: boolean) {
   const points:number[]=[],colors:number[]=[],color=new THREE.Color();
-  for(let r=0;r<24;r++)for(let c=0;c<32;c++){
-    const i=r*32+c;
+  for(let r=0;r<ROWS;r++)for(let c=0;c<COLS;c++){
+    const i=r*COLS+c;
     if(DEMO.domain[i]===3)continue;
-    const x=c*10-160,z=r*10-120,h=surfaceHeight(elevations,c*10+5,r*10+5);
-    points.push(x,h,z,x,h,z+10,x+10,h,z,x+10,h,z,x,h,z+10,x+10,h,z+10);
+    const x=c*CELL-HALF_W,z=r*CELL-HALF_H,h=surfaceHeight(elevations,(c+.5)*CELL,(r+.5)*CELL);
+    points.push(x,h,z,x,h,z+CELL,x+CELL,h,z,x+CELL,h,z,x,h,z+CELL,x+CELL,h,z+CELL);
     if(DEMO.domain[i]===2)color.set('#ded7bf');else if(DEMO.domain[i]===3)color.set('#c9d4dc');else if(elevationLayer)color.setHSL(.4-DEMO.elevations[i]/20000,.28,.72);else color.set(DEMO.elevations[i]<300?'#e5d9bb':(r+c)%5?'#aec9a3':'#b8d2ad');
     for(let j=0;j<6;j++)colors.push(color.r,color.g,color.b);
     const edge=(x0:number,z0:number,x1:number,z1:number,neighbour:number)=>{
-      const low=neighbour<0?-2:surfaceHeight(elevations,(neighbour%32+.5)*10,(Math.floor(neighbour/32)+.5)*10);
+      const low=neighbour<0?-2:surfaceHeight(elevations,(neighbour%COLS+.5)*CELL,(Math.floor(neighbour/COLS)+.5)*CELL);
       if(Math.abs(low-h)<.001)return;
       points.push(x0,h,z0,x1,h,z1,x0,low,z0,x1,h,z1,x1,low,z1,x0,low,z0);
       const side=color.clone().multiplyScalar(.93);for(let j=0;j<6;j++)colors.push(side.r,side.g,side.b);
     };
-    edge(x+10,z,x+10,z+10,c===31?-1:i+1);edge(x+10,z+10,x,z+10,r===23?-1:i+32);
-    if(c===0)edge(x,z+10,x,z,-1);if(r===0||DEMO.domain[i-32]===2)edge(x,z,x+10,z,-1);
+    edge(x+CELL,z,x+CELL,z+CELL,c===COLS-1?-1:i+1);edge(x+CELL,z+CELL,x,z+CELL,r===ROWS-1?-1:i+COLS);
+    if(c===0)edge(x,z+CELL,x,z,-1);if(r===0||DEMO.domain[i-COLS]===2)edge(x,z,x+CELL,z,-1);
   }
   const geometry=new THREE.BufferGeometry();geometry.setAttribute('position',new THREE.Float32BufferAttribute(points,3));geometry.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));geometry.computeVertexNormals();return geometry;
 }
@@ -56,8 +58,8 @@ function waterMaterial(){return new THREE.ShaderMaterial({transparent:false,dept
 
 function unknownGeometry(regions:UnknownRegion[]){
   const positions:number[]=[];
-  for(const region of regions)for(const i of region.cells){const x=i%32*10-160,z=Math.floor(i/32)*10-120,h=region.referenceM;
-    positions.push(x,h,z,x,h,z+10,x+10,h,z,x+10,h,z,x,h,z+10,x+10,h,z+10);}
+  for(const region of regions)for(const i of region.cells){const x=i%COLS*CELL-HALF_W,z=Math.floor(i/COLS)*CELL-HALF_H,h=region.referenceM;
+    positions.push(x,h,z,x,h,z+CELL,x+CELL,h,z,x+CELL,h,z,x,h,z+CELL,x+CELL,h,z+CELL);}
   return new THREE.BufferGeometry().setAttribute('position',new THREE.Float32BufferAttribute(positions,3));
 }
 function unknownMaterial(){return new THREE.ShaderMaterial({side:THREE.DoubleSide,depthWrite:true,
@@ -85,26 +87,29 @@ export default function TerrainScene(props:Props){
     let budget=new ResolutionBudget(devicePixelRatio,latest.current.quality??'auto');
     renderer.setPixelRatio(budget.ratio);renderer.setClearColor('#eaf5fc');renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=.95;
     renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.shadowMap.autoUpdate=false;host.appendChild(renderer.domElement);
-    renderer.domElement.setAttribute('aria-label','Kawasan pesisir dengan aset Blender; mode 2D menampilkan model yang sama dari atas.');
+    renderer.domElement.setAttribute('aria-label','Kawasan Eretan dari footprint OpenStreetMap; mode 2D menampilkan model yang sama dari atas.');
     renderer.domElement.dataset.targetFps='60';
-    const scene=new THREE.Scene(),camera=new THREE.OrthographicCamera(-250,250,180,-180,.1,2000);
+    const scene=new THREE.Scene(),camera=new THREE.OrthographicCamera(-250,250,180,-180,.1,2000*RADIUS);
     let currentView=latest.current.viewMode??'perspective';
-    camera.position.copy(currentView==='top'?new THREE.Vector3(0,579,.001):new THREE.Vector3(310,320,370));
-    const controls=new OrbitControls(camera,renderer.domElement);controls.target.set(0,0,0);controls.enableDamping=true;controls.dampingFactor=.09;controls.minPolarAngle=0;controls.maxPolarAngle=1.25;controls.minZoom=.55;controls.maxZoom=4;controls.zoomSpeed=.7;controls.enableRotate=currentView!=='top';controls.update();
+    camera.position.copy(currentView==='top'?new THREE.Vector3(0,579*RADIUS,.001):new THREE.Vector3(310,320,370).multiplyScalar(RADIUS));
+    const controls=new OrbitControls(camera,renderer.domElement);controls.target.set(0,0,0);controls.enableDamping=true;controls.dampingFactor=.09;controls.minPolarAngle=0;controls.maxPolarAngle=1.25;controls.minZoom=.55;controls.maxZoom=12;controls.zoomSpeed=.7;controls.enableRotate=currentView!=='top';controls.update();
     renderer.domElement.dataset.view=currentView;
     scene.add(new THREE.HemisphereLight('#f4faff','#aabaaa',1.2));
-    const sun=new THREE.DirectionalLight('#fff7ea',2.3);sun.position.set(-120,250,120);sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);Object.assign(sun.shadow.camera,{left:-230,right:230,top:230,bottom:-230});sun.shadow.normalBias=.35;scene.add(sun);
+    const sun=new THREE.DirectionalLight('#fff7ea',2.3);sun.position.set(-120*RADIUS,250*RADIUS,120*RADIUS);sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);Object.assign(sun.shadow.camera,{left:-230*RADIUS,right:230*RADIUS,top:230*RADIUS,bottom:-230*RADIUS,far:1500*RADIUS});sun.shadow.normalBias=.35;scene.add(sun);
     const world=new THREE.Group();scene.add(world);
     const initialInput=latest.current.previewInput??latest.current.run?.input??BASELINE_INPUT,initial=simulate(DEMO,initialInput);
     let currentElevation=initial.effectiveElevation;
+    let realBuildings=DEMO.mode==='real'?createRealBuildings(DEMO,currentElevation):null;
+    if(realBuildings)world.add(realBuildings.group);
+    renderer.domElement.dataset.datasetMode=DEMO.mode;renderer.domElement.dataset.buildingCount=String(DEMO.assets.length);
     let missingRegions=unknownRegions(DEMO,currentElevation),lastUnknownPosition='',lastUnknownAnchor:HTMLDivElement|null=null;
     const unknownProjection=new THREE.Vector3();
     const unknown=new THREE.Mesh(unknownGeometry(missingRegions),unknownMaterial());unknown.renderOrder=3;unknown.frustumCulled=false;world.add(unknown);
     renderer.domElement.dataset.unknownCells=String(missingRegions.reduce((sum,region)=>sum+region.cells.length,0));
     renderer.domElement.dataset.unknownStyle='hatched';
     const ground=new THREE.Mesh(terrainGeometry(currentElevation,latest.current.layers.elevation),new THREE.MeshStandardMaterial({vertexColors:true,roughness:.95,side:THREE.DoubleSide}));ground.receiveShadow=true;world.add(ground);
-    const base=new THREE.Mesh(new THREE.BoxGeometry(320,5.5,240),new THREE.MeshStandardMaterial({color:'#e7d6b5',roughness:1}));base.position.y=-4.8;base.receiveShadow=true;world.add(base);
-    const strata=new THREE.Mesh(new THREE.BoxGeometry(320.3,.55,240.3),new THREE.MeshStandardMaterial({color:'#f7ebd2',roughness:1}));strata.position.y=-6.8;world.add(strata);
+    const base=new THREE.Mesh(new THREE.BoxGeometry(MAP_W,5.5,MAP_H),new THREE.MeshStandardMaterial({color:'#e7d6b5',roughness:1}));base.position.y=-4.8;base.receiveShadow=true;world.add(base);
+    const strata=new THREE.Mesh(new THREE.BoxGeometry(MAP_W+.3,.55,MAP_H+.3),new THREE.MeshStandardMaterial({color:'#f7ebd2',roughness:1}));strata.position.y=-6.8;world.add(strata);
     const water=new THREE.Mesh(waterGeometry(initial.mask,currentElevation,true,initialInput.interventions,initialInput.waterLevelMm),waterMaterial());water.renderOrder=2;world.add(water);
     const buildings=new THREE.Group(),vegetation=new THREE.Group(),infrastructure=new THREE.Group(),interventionGroup=new THREE.Group(),roads=new THREE.Group();
     const buildingBatch=new SceneBatches(buildings),vegetationBatch=new SceneBatches(vegetation),infrastructureBatch=new SceneBatches(infrastructure),interventionBatch=new SceneBatches(interventionGroup);
@@ -121,21 +126,23 @@ export default function TerrainScene(props:Props){
     let lib:AssetLibrary|null=null,disposed=false,frame=0,level=initialInput.waterLevelMm/1000*EXAGGERATION,targetLevel=level,waterFrom=level,transitionStart=performance.now();
     let sampleStart=performance.now(),lastRenderedAt=0,nextFrameAt=0,renderedFrames=0,frameIntervals:number[]=[];
     let cameraTransition:{from:THREE.Vector3;to:THREE.Vector3;fromTarget:THREE.Vector3;target:THREE.Vector3;start:number}|null=null;
-    const handle:Handle={dirty:true,controls,camera,update:()=>{},select:()=>{},setView:()=>{},draw:()=>{}};api.current=handle;
+    const handle:Handle={dirty:true,controls,camera,update:()=>{},select:()=>{},setView:()=>{},draw:()=>{},focus:()=>{}};api.current=handle;
     const pointHeight=(x:number,y:number)=>surfaceHeight(currentElevation,x,y);
     let liveInput=initialInput,lastBuiltLevel=initialInput.waterLevelMm,lastHydrologyFrame=0;
     let terrainSignature=currentElevation.join(','),terrainColor=latest.current.layers.elevation,gridVisible=false,shadowSignature='';
     const syncAlerts=(result:SimulationOutput,waterM:number)=>{
       const ids:string[]=[];let submerged=0;markerPositions.length=0;
+      const exposures=new Map(result.exposure.map(item=>[item.assetId,item]));
       for(const asset of DEMO.assets){
-        const exposure=result.exposure.find(item=>item.assetId===asset.id);
+        const exposure=exposures.get(asset.id);
         if(exposure?.status!=='exposed'||!(asset.isPublicFacility?latest.current.layers.facilities:latest.current.layers.buildings))continue;
-        ids.push(asset.id);markerPositions.push(new THREE.Vector3(asset.x-160,alertElevation(pointHeight(asset.x,asset.y),asset.heightM,waterM),asset.y-120));
-        if((exposure.depthMm??0)>=asset.heightM*1000)submerged++;
+        const roof=realBuildings?.roofs.get(asset.id)??pointHeight(asset.x,asset.y)+visualHeight(asset);
+        ids.push(asset.id);markerPositions.push(new THREE.Vector3(asset.x-HALF_W,Math.max(roof,waterM)+1.2,asset.y-HALF_H));
+        if(waterM>=roof)submerged++;
       }
       alerts.count=ids.length;alerts.userData.assetIds=ids;markersDirty=true;
       renderer.domElement.dataset.alertCount=String(ids.length);renderer.domElement.dataset.submergedCount=String(submerged);
-      const pond=lib?.placement.infrastructure.find(item=>item.asset==='retention');
+      const pond=DEMO.mode==='synthetic'?lib?.placement.infrastructure.find(item=>item.asset==='retention'):undefined;
       if(pond){const i=Math.floor(pond.y/10)*32+Math.floor(pond.x/10),ground=pointHeight(pond.x,pond.y);renderer.domElement.dataset.retentionStatus=DEMO.domain[i]===3?'unknown':result.mask[i]===2?(waterM>ground+1.4*pond.scale?'submerged':'inundated'):'dry';}
     };
     const refreshWater=(input:ScenarioInput)=>{
@@ -145,22 +152,34 @@ export default function TerrainScene(props:Props){
     };
     const addAsset=(key:string,x:number,y:number,scale:number,parent:THREE.Group,id?:string,rotation=0)=>{
       const source=lib?.models.get(key);if(!source)return;
-      const group=source.clone(true);group.name=id??key;group.position.set(x-160,pointHeight(x,y),y-120);group.scale.setScalar(scale);group.rotation.y=rotation;group.userData={assetId:id,localX:x,localY:y};
+      const group=source.clone(true);group.name=id??key;group.position.set(x-HALF_W,pointHeight(x,y),y-HALF_H);group.scale.setScalar(scale);group.rotation.y=rotation;group.userData={assetId:id,localX:x,localY:y};
       // Broaden the illustrative footprint, preserving the roof height in metres
       // so changing readability cannot change the visible submersion threshold.
       if(id){group.scale.x*=1.28;group.scale.z*=1.28;}
-      if(id){const asset=DEMO.assets.find(item=>item.id===id),size=new THREE.Box3().setFromObject(source).getSize(new THREE.Vector3());if(asset&&size.y>0)group.scale.y=asset.heightM/size.y;}
+      if(id){const asset=DEMO.assets.find(item=>item.id===id),size=new THREE.Box3().setFromObject(source).getSize(new THREE.Vector3());if(asset&&size.y>0)group.scale.y=visualHeight(asset)/size.y;}
       group.traverse(obj=>{if(id)obj.userData.assetId=id;});parent.add(group);return group;
     };
     const rebuildRoads=()=>{
       disposeOwned(roads);roads.clear();
+      if(DEMO.mode==='real'){
+        const pieces:{x:number;y:number;length:number;angle:number;width:number}[]=[];
+        for(const road of DEMO.roads??[])for(let i=1;i<road.points.length;i++){
+          const segment=clipSegment(road.points[i-1],road.points[i],MAP_W,MAP_H);if(!segment)continue;
+          const[a,b]=segment,dx=b[0]-a[0],dy=b[1]-a[1],length=Math.hypot(dx,dy);if(length<.1)continue;
+          const count=Math.max(1,Math.ceil(length/CELL)),width=road.widthM??(/footway|path|steps/.test(road.classification)?1.5:/primary|secondary/.test(road.classification)?7:3.5);
+          for(let j=0;j<count;j++)pieces.push({x:a[0]+dx*(j+.5)/count,y:a[1]+dy*(j+.5)/count,length:length/count+.1,angle:-Math.atan2(dy,dx),width});
+        }
+        if(pieces.length){const mesh=new THREE.InstancedMesh(new THREE.BoxGeometry(1,1,1),new THREE.MeshStandardMaterial({color:'#b6c3d3',roughness:1}),pieces.length),matrix=new THREE.Matrix4();
+          pieces.forEach((piece,i)=>{matrix.compose(new THREE.Vector3(piece.x-HALF_W,pointHeight(piece.x,piece.y)+.1,piece.y-HALF_H),new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,1,0),piece.angle),new THREE.Vector3(piece.length,.12,piece.width));mesh.setMatrixAt(i,matrix);});mesh.receiveShadow=true;roads.add(mesh);}
+        return;
+      }
       const materials=[new THREE.MeshStandardMaterial({color:'#a6b2c0',roughness:1}),new THREE.MeshStandardMaterial({color:'#e0e8ed',roughness:1}),new THREE.MeshStandardMaterial({color:'#f8fbff'})];
       const geometry=new THREE.BoxGeometry(1,1,1),matrix=new THREE.Matrix4(),quaternion=new THREE.Quaternion(),pieces:{x:number;y:number;w:number;d:number;kind:number}[]=[];
       for(const y of[87,117,147,177,207])for(let c=1;c<31;c++)pieces.push({x:c*10+5,y,w:10.03,d:5.3,kind:0},{x:c*10+5,y:y+3.2,w:10.03,d:1.2,kind:1},{x:c*10+5,y:y-3.2,w:10.03,d:1.2,kind:1});
       for(const x of[18,307])for(let r=7;r<23;r++)pieces.push({x,y:r*10+5,w:4.8,d:10.03,kind:0});
       for(const asset of DEMO.assets)pieces.push({x:asset.x,y:asset.y+8,w:1.5,d:7,kind:1});
       for(const y of[87,117,147,177,207])for(let c=2;c<30;c+=2)pieces.push({x:c*10,y,w:3,d:.22,kind:2});
-      materials.forEach((material,index)=>{const items=pieces.filter(p=>p.kind===index),mesh=new THREE.InstancedMesh(geometry,material,items.length);items.forEach((p,i)=>{matrix.compose(new THREE.Vector3(p.x-160,pointHeight(p.x,p.y)+.13+(index===2?.11:0),p.y-120),quaternion,new THREE.Vector3(p.w,.16,p.d));mesh.setMatrixAt(i,matrix);});mesh.receiveShadow=true;roads.add(mesh);});
+      materials.forEach((material,index)=>{const items=pieces.filter(p=>p.kind===index),mesh=new THREE.InstancedMesh(geometry,material,items.length);items.forEach((p,i)=>{matrix.compose(new THREE.Vector3(p.x-HALF_W,pointHeight(p.x,p.y)+.13+(index===2?.11:0),p.y-HALF_H),quaternion,new THREE.Vector3(p.w,.16,p.d));mesh.setMatrixAt(i,matrix);});mesh.receiveShadow=true;roads.add(mesh);});
     };
     const builtInterventions=new Map<string,{signature:string;terrain:string;group:THREE.Group;kind:Intervention['kind'];start:number;fromY:number;progress:number}>();
     let interventionsInitialized=false;
@@ -186,8 +205,8 @@ export default function TerrainScene(props:Props){
             }
           }
         }else{
-          const cells=interventionCells(DEMO,item),geometry=new THREE.BoxGeometry(9.8,.12,9.8),material=new THREE.MeshBasicMaterial({color:'#4d98ff',transparent:true,opacity:.25});
-          for(const i of cells){const block=new THREE.Mesh(geometry,material);block.position.set(i%32*10-155,pointHeight(i%32*10+5,Math.floor(i/32)*10+5)+.14,Math.floor(i/32)*10-115);container.add(block);}
+          const cells=interventionCells(DEMO,item),geometry=new THREE.BoxGeometry(CELL-.2,.12,CELL-.2),material=new THREE.MeshBasicMaterial({color:'#4d98ff',transparent:true,opacity:.25});
+          for(const i of cells){const block=new THREE.Mesh(geometry,material);block.position.set((i%COLS+.5)*CELL-HALF_W,pointHeight((i%COLS+.5)*CELL,(Math.floor(i/COLS)+.5)*CELL)+.14,(Math.floor(i/COLS)+.5)*CELL-HALF_H);container.add(block);}
         }
         const animateRise=item.kind==='levee'&&interventionsInitialized&&previous?.signature!==signature&&latest.current.motionEnabled!==false;
         container.position.y=animateRise?-riseDistance:0;
@@ -202,7 +221,7 @@ export default function TerrainScene(props:Props){
       controls.enableRotate=next!=='top'&&!latest.current.onPoint;controls.enablePan=!latest.current.onPoint;
       renderer.domElement.style.cursor=latest.current.onPoint?'crosshair':next==='top'?'grab':'';
       if(currentView===next&&!reset){controls.enabled=!latest.current.onPoint&&!cameraTransition;return;}
-      const target=reset?new THREE.Vector3():controls.target.clone(),radius=reset?579:camera.position.distanceTo(controls.target);
+      const target=reset?new THREE.Vector3():controls.target.clone(),radius=reset?579*RADIUS:camera.position.distanceTo(controls.target);
       const offset=next==='top'?new THREE.Vector3(0,radius,.001):new THREE.Vector3(310,320,370).normalize().multiplyScalar(radius);
       currentView=next;renderer.domElement.dataset.view=next;
       cameraTransition={from:camera.position.clone(),to:target.clone().add(offset),fromTarget:controls.target.clone(),target,start:performance.now()};
@@ -212,16 +231,20 @@ export default function TerrainScene(props:Props){
     handle.draw=()=>{
       disposeOwned(drawingGroup);drawingGroup.clear();hoverLine.visible=false;
       const points=latest.current.drawPoints??[];
-      const vectors=points.map(([x,y])=>new THREE.Vector3(x-160,pointHeight(x,y)+.6,y-120));
+      const vectors=points.map(([x,y])=>new THREE.Vector3(x-HALF_W,pointHeight(x,y)+.6,y-HALF_H));
       if(vectors.length){const material=new THREE.MeshBasicMaterial({color:'#2563eb',depthTest:false});
       for(const position of vectors){const dot=new THREE.Mesh(new THREE.SphereGeometry(1.5,12,8),material);dot.position.copy(position);dot.renderOrder=15;drawingGroup.add(dot);}}
       if(vectors.length>1){const path=latest.current.drawKind==='raise_area'&&vectors.length>2?[...vectors,vectors[0]]:vectors;const line=new THREE.Line(new THREE.BufferGeometry().setFromPoints(path),new THREE.LineBasicMaterial({color:'#2563eb',depthTest:false}));line.renderOrder=15;drawingGroup.add(line);}
       handle.setView();handle.dirty=true;
     };
     handle.select=()=>{
-      const selected=DEMO.assets.find(a=>a.id===latest.current.selectedAsset);ring.visible=!!selected;if(selected)ring.position.set(selected.x-160,pointHeight(selected.x,selected.y)+.15,selected.y-120);
+      const selected=DEMO.assets.find(a=>a.id===latest.current.selectedAsset);ring.visible=!!selected;if(selected)ring.position.set(selected.x-HALF_W,pointHeight(selected.x,selected.y)+.15,selected.y-HALF_H);
       disposeOwned(zoneGroup);zoneGroup.clear();const bounds=latest.current.zoneBounds;
-      if(bounds){const[x0,y0,x1,y1]=bounds,points=[[x0,y0],[x1,y0],[x1,y1],[x0,y1],[x0,y0]].map(([x,y])=>new THREE.Vector3(x-160,13,y-120));const line=new THREE.Line(new THREE.BufferGeometry().setFromPoints(points),new THREE.LineBasicMaterial({color:'#2563eb',depthTest:false,transparent:true,opacity:.85}));line.renderOrder=7;zoneGroup.add(line);}handle.dirty=true;
+      if(bounds){const[x0,y0,x1,y1]=bounds,points=[[x0,y0],[x1,y0],[x1,y1],[x0,y1],[x0,y0]].map(([x,y])=>new THREE.Vector3(x-HALF_W,13,y-HALF_H));const line=new THREE.Line(new THREE.BufferGeometry().setFromPoints(points),new THREE.LineBasicMaterial({color:'#2563eb',depthTest:false,transparent:true,opacity:.85}));line.renderOrder=7;zoneGroup.add(line);}handle.dirty=true;
+    };
+    handle.focus=()=>{
+      const asset=DEMO.assets.find(item=>item.id===latest.current.selectedAsset);if(!asset)return;
+      const offset=camera.position.clone().sub(controls.target);controls.target.set(asset.x-HALF_W,0,asset.y-HALF_H);camera.position.copy(controls.target).add(offset);controls.update();handle.dirty=true;
     };
     handle.update=()=>{
       const input=latest.current.previewInput??latest.current.run?.input??BASELINE_INPUT;let result;try{result=simulate(DEMO,input);}catch{return;}
@@ -229,6 +252,8 @@ export default function TerrainScene(props:Props){
       currentElevation=result.effectiveElevation;
       if(terrainChanged||terrainColor!==latest.current.layers.elevation){ground.geometry.dispose();ground.geometry=terrainGeometry(currentElevation,latest.current.layers.elevation);terrainColor=latest.current.layers.elevation;}
       if(terrainChanged){missingRegions=unknownRegions(DEMO,currentElevation);unknown.geometry.dispose();unknown.geometry=unknownGeometry(missingRegions);}
+      if(terrainChanged&&realBuildings){world.remove(realBuildings.group);disposeOwned(realBuildings.group);realBuildings=createRealBuildings(DEMO,currentElevation);world.add(realBuildings.group);}
+      if(realBuildings)for(const mesh of realBuildings.group.children)mesh.visible=mesh.userData.facility?latest.current.layers.facilities:latest.current.layers.buildings;
       vegetationBatch.group.visible=latest.current.layers.vegetation;
       liveInput=input;waterFrom=level;targetLevel=input.waterLevelMm/1000*EXAGGERATION;transitionStart=performance.now();
       if(latest.current.motionEnabled===false)level=targetLevel;
@@ -238,7 +263,7 @@ export default function TerrainScene(props:Props){
       if(terrainChanged||gridVisible!==latest.current.layers.grid){disposeOwned(gridGroup);gridGroup.clear();
       if(latest.current.layers.grid){
         const points:number[]=[];
-        for(let i=0;i<768;i++){if(DEMO.domain[i]===2||DEMO.domain[i]===3)continue;const x=i%32*10-160,z=Math.floor(i/32)*10-120,h=pointHeight(x+165,z+125)+.05;points.push(x,h,z,x+10,h,z,x+10,h,z,x+10,h,z+10,x+10,h,z+10,x,h,z+10,x,h,z+10,x,h,z);}
+        for(let i=0;i<COLS*ROWS;i++){if(DEMO.domain[i]===2||DEMO.domain[i]===3)continue;const x=i%COLS*CELL-HALF_W,z=Math.floor(i/COLS)*CELL-HALF_H,h=pointHeight(x+HALF_W+CELL/2,z+HALF_H+CELL/2)+.05;points.push(x,h,z,x+CELL,h,z,x+CELL,h,z,x+CELL,h,z+CELL,x+CELL,h,z+CELL,x,h,z+CELL,x,h,z+CELL,x,h,z);}
         gridGroup.add(new THREE.LineSegments(new THREE.BufferGeometry().setAttribute('position',new THREE.Float32BufferAttribute(points,3)),new THREE.LineBasicMaterial({color:'#7396af',transparent:true,opacity:.35})));
       }gridVisible=latest.current.layers.grid;}
       if(terrainChanged){for(const parent of[buildings,vegetation,infrastructure])for(const obj of parent.children){obj.userData.fromY=obj.position.y;obj.userData.targetY=pointHeight(obj.userData.localX,obj.userData.localY);}placementsMoving=true;}
@@ -250,7 +275,7 @@ export default function TerrainScene(props:Props){
     };
     const resize=()=>{
       const width=host.clientWidth,height=host.clientHeight;if(!width||!height)return;
-      fitDistrict(camera,controls.target,width,height,!!latest.current.immersive,innerWidth>800);renderer.setSize(width,height);handle.dirty=true;
+      fitDistrict(camera,controls.target,width,height,!!latest.current.immersive,innerWidth>800,MAP_W,MAP_H);renderer.setSize(width,height);handle.dirty=true;
     };
     const observer=new ResizeObserver(resize);observer.observe(host);resize();
     const animate=(time:number)=>{
@@ -267,7 +292,7 @@ export default function TerrainScene(props:Props){
       if(cameraTransition){
         const progress=motion?Math.min(1,(time-cameraTransition.start)/650):1,ease=progress*progress*(3-2*progress);
         camera.position.lerpVectors(cameraTransition.from,cameraTransition.to,ease);controls.target.lerpVectors(cameraTransition.fromTarget,cameraTransition.target,ease);camera.lookAt(controls.target);cameraMoving=true;
-        fitDistrict(camera,controls.target,host.clientWidth,host.clientHeight,!!latest.current.immersive,innerWidth>800);
+        fitDistrict(camera,controls.target,host.clientWidth,host.clientHeight,!!latest.current.immersive,innerWidth>800,MAP_W,MAP_H);
         if(progress===1){cameraTransition=null;controls.enabled=!latest.current.onPoint;controls.update();}
       }
       const cameraState=cameraTransition?'moving':'idle';if(renderer.domElement.dataset.cameraTransition!==cameraState)renderer.domElement.dataset.cameraTransition=cameraState;
@@ -293,7 +318,7 @@ export default function TerrainScene(props:Props){
       }else lastRenderedAt=0;
       const anchor=unknownAnchor.current,region=missingRegions[0];
       if(anchor&&region&&(rendering||anchor!==lastUnknownAnchor)){
-        const p=unknownProjection.set(region.x-160,unknownMaskHeight(region.referenceM,latest.current.layers.inundation?level:-1000000),region.y-120).project(camera);
+        const p=unknownProjection.set(region.x-HALF_W,unknownMaskHeight(region.referenceM,latest.current.layers.inundation?level:-1000000),region.y-HALF_H).project(camera);
         const hidden=p.z< -1||p.z>1||Math.abs(p.x)>1||Math.abs(p.y)>1;if(anchor.hidden!==hidden)anchor.hidden=hidden;
         const x=Math.round(Math.max(64,Math.min(host.clientWidth-64,(p.x+1)*host.clientWidth/2))),y=Math.round((1-p.y)*host.clientHeight/2);
         const position=`translate3d(${x}px,${y-10}px,0)`;
@@ -304,7 +329,7 @@ export default function TerrainScene(props:Props){
         setFps(fpsValue);renderer.domElement.dataset.fps=fpsValue===null?'paused':String(fpsValue);
         renderer.domElement.dataset.drawCalls=String(renderer.info.render.calls);renderer.domElement.dataset.triangles=String(renderer.info.render.triangles);
         renderer.domElement.dataset.pixelRatio=budget.ratio.toFixed(2);renderer.domElement.dataset.quality=budget.quality;
-        renderer.domElement.dataset.frameSample=String(Math.round(time));
+        renderer.domElement.dataset.frameSample=String(Math.round(time));renderer.domElement.dataset.cameraZoom=camera.zoom.toFixed(2);
         if(frameIntervals.length&&budget.sample(frameIntervals.reduce((a,b)=>a+b,0)/frameIntervals.length,continuous&&!cameraMoving&&t===1&&!rising)){renderer.setPixelRatio(budget.ratio);handle.dirty=true;}
         sampleStart=time;renderedFrames=0;frameIntervals=[];
       }
@@ -313,25 +338,30 @@ export default function TerrainScene(props:Props){
     const pointerRay=(e:MouseEvent)=>{const bounds=renderer.domElement.getBoundingClientRect();raycaster.setFromCamera(new THREE.Vector2((e.clientX-bounds.left)/bounds.width*2-1,-(e.clientY-bounds.top)/bounds.height*2+1),camera);};
     const click=(e:MouseEvent)=>{
       if(Math.hypot(e.clientX-down.x,e.clientY-down.y)>5||cameraTransition)return;pointerRay(e);
-      if(latest.current.onPoint){const hit=raycaster.intersectObject(ground)[0];if(hit)latest.current.onPoint([Math.round(Math.min(320,Math.max(0,hit.point.x+160))*100)/100,Math.round(Math.min(240,Math.max(0,hit.point.z+120))*100)/100]);return;}
-      const hits=raycaster.intersectObjects([...buildingBatch.group.children.filter(object=>object.visible),alerts]);
+      if(latest.current.onPoint){const hit=raycaster.intersectObject(ground)[0];if(hit)latest.current.onPoint([Math.round(Math.min(MAP_W,Math.max(0,hit.point.x+HALF_W))*100)/100,Math.round(Math.min(MAP_H,Math.max(0,hit.point.z+HALF_H))*100)/100]);return;}
+      const hits=raycaster.intersectObjects([...buildingBatch.group.children.filter(object=>object.visible),...(realBuildings?.group.children.filter(object=>object.visible)??[]),alerts]);
       const id=hits.map(pickedAssetId).find(Boolean);if(id)latest.current.onSelect(id);
     };
     const pointerMove=(e:PointerEvent)=>{
       const points=latest.current.drawPoints;if(!latest.current.onPoint||!points?.length)return;
       pointerRay(e);const hit=raycaster.intersectObject(ground)[0];hoverLine.visible=!!hit;
-      if(hit){const[x,y]=points[points.length-1];hoverLine.geometry.dispose();hoverLine.geometry=new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(x-160,pointHeight(x,y)+.65,y-120),hit.point.clone().add(new THREE.Vector3(0,.65,0))]);hoverLine.computeLineDistances();}handle.dirty=true;
+      if(hit){const[x,y]=points[points.length-1];hoverLine.geometry.dispose();hoverLine.geometry=new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(x-HALF_W,pointHeight(x,y)+.65,y-HALF_H),hit.point.clone().add(new THREE.Vector3(0,.65,0))]);hoverLine.computeLineDistances();}handle.dirty=true;
     };
     const pointerLeave=()=>{hoverLine.visible=false;handle.dirty=true;};
     const lost=(event:Event)=>{event.preventDefault();latest.current.onUnavailable();};renderer.domElement.addEventListener('pointerdown',pointerDown);renderer.domElement.addEventListener('click',click);renderer.domElement.addEventListener('pointermove',pointerMove);renderer.domElement.addEventListener('pointerleave',pointerLeave);renderer.domElement.addEventListener('webglcontextlost',lost);
     handle.setView();handle.draw();
-    setStatus('loading');void loadAssetLibrary().then(library=>{
+    // Real buildings are already merged from source footprints. Load only the
+    // virtual levee kit (and mapped trees, when available), not demo structures.
+    const required=DEMO.mode==='real'?['levee_straight',...(DEMO.trees?.length?['tree_01']:[])]:undefined;
+    setStatus('loading');void loadAssetLibrary(required).then(library=>{
       if(disposed)return;lib=library;
-      DEMO.assets.forEach((asset,i)=>addAsset(asset.category==='health'?'clinic':asset.category==='school'?'school':asset.category==='residential'?i%7===0?'stilt_house':`house_0${i%3+1}`:'stilt_house',asset.x,asset.y,asset.category==='school'?.95:1.05,buildings,asset.id));
-      library.placement.vegetation.forEach(item=>addAsset(item.asset,item.x,item.y,item.scale,vegetation,undefined,item.rotation));library.placement.infrastructure.forEach(item=>addAsset(item.asset,item.x,item.asset==='bridge'?87:item.y,item.scale,infrastructure,undefined,item.rotation));
-      addAsset('road_straight',18,177,1,infrastructure);addAsset('road_junction',307,207,1,infrastructure);
+      if(DEMO.mode==='synthetic'){
+        DEMO.assets.forEach((asset,i)=>addAsset(asset.category==='health'?'clinic':asset.category==='school'?'school':asset.category==='residential'?i%7===0?'stilt_house':`house_0${i%3+1}`:'stilt_house',asset.x,asset.y,asset.category==='school'?.95:1.05,buildings,asset.id));
+        library.placement.vegetation.forEach(item=>addAsset(item.asset,item.x,item.y,item.scale,vegetation,undefined,item.rotation));library.placement.infrastructure.forEach(item=>addAsset(item.asset,item.x,item.asset==='bridge'?87:item.y,item.scale,infrastructure,undefined,item.rotation));
+        addAsset('road_straight',18,177,1,infrastructure);addAsset('road_junction',307,207,1,infrastructure);
+      }else for(const tree of DEMO.trees??[])addAsset('tree_01',tree.point[0],tree.point[1],1,vegetation);
       buildingBatch.rebuild();vegetationBatch.rebuild();infrastructureBatch.rebuild();
-      renderer.shadowMap.needsUpdate=true;renderer.domElement.dataset.modelsLoaded=String(library.models.size);handle.update();setStatus('ready');
+      renderer.shadowMap.needsUpdate=true;renderer.domElement.dataset.modelsLoaded=String(library.models.size);handle.update();renderer.domElement.dataset.sceneReady='true';setStatus('ready');
     }).catch(()=>{if(!disposed)setStatus('error');});
     return()=>{disposed=true;cancelAnimationFrame(frame);observer.disconnect();controls.dispose();renderer.domElement.removeEventListener('pointerdown',pointerDown);renderer.domElement.removeEventListener('click',click);renderer.domElement.removeEventListener('pointermove',pointerMove);renderer.domElement.removeEventListener('pointerleave',pointerLeave);renderer.domElement.removeEventListener('webglcontextlost',lost);disposeOwned(world);alertTexture.dispose();sun.shadow.dispose();renderer.dispose();renderer.forceContextLoss();renderer.domElement.remove();api.current=null;};
   },[attempt]);
@@ -339,11 +369,12 @@ export default function TerrainScene(props:Props){
   useEffect(()=>{api.current?.select();},[props.selectedAsset,props.zoneBounds]);
   useEffect(()=>{api.current?.setView();api.current?.draw();},[props.viewMode,props.onPoint,props.drawPoints,props.drawKind]);
   useEffect(()=>{const handle=api.current;if(handle){handle.camera.zoom=props.zoom;handle.camera.updateProjectionMatrix();handle.dirty=true;}},[props.zoom]);
+  useEffect(()=>{if(props.focusRequest)api.current?.focus();},[props.focusRequest]);
   useEffect(()=>{api.current?.setView(true);},[props.cameraReset]);
   return <div className="terrain-scene" ref={hostRef} data-model-status={status}>
-    {status==='ready'&&props.immersive&&!props.onPoint&&<div className="unknown-area-anchor" ref={unknownAnchor}>
+    {status==='ready'&&props.immersive&&UNKNOWN_AREA_M2>0&&!props.onPoint&&<div className="unknown-area-anchor" ref={unknownAnchor}>
       <button className="unknown-area-label" aria-label="Penjelasan area tanpa data elevasi" aria-expanded={unknownOpen} onClick={()=>setUnknownOpen(value=>!value)}><i aria-hidden="true"/>Elevasi kosong</button>
       {unknownOpen&&<div className="unknown-area-note" role="note"><button aria-label="Tutup penjelasan area tanpa data" onClick={()=>setUnknownOpen(false)}>×</button><strong>Data elevasi belum tersedia</strong><p>Status genangan pada area berarsir ({UNKNOWN_AREA_M2.toLocaleString('id-ID')} m²) belum dapat ditentukan.</p></div>}
     </div>}
-    {status==='ready'&&<output className="scene-fps" aria-label="Performa peta" aria-live="off" title={`Kualitas ${QUALITY_LABELS[props.quality??'auto'].toLowerCase()} · FPS terukur saat animasi berjalan`}>{props.motionEnabled===false?'Animasi dijeda':fps===null?'Mengukur…':`${fps} FPS`}</output>}{status==='loading'&&<div className="model-loading" role="status"><span className="loading-bar"/><strong>Menata kawasan pesisir…</strong><span>Memuat aset Blender</span></div>}{status==='error'&&<div className="model-loading model-load-error" role="alert"><strong>Aset 3D belum dapat dimuat.</strong><span>Periksa koneksi atau gunakan peta 2D.</span><button className="button button-primary" onClick={()=>setAttempt(value=>value+1)}>Coba muat ulang model</button><button className="text-link" onClick={props.onUnavailable}>Gunakan mode 2D</button></div>}</div>;
+    {status==='ready'&&<output className="scene-fps" aria-label="Performa peta" aria-live="off" title={`Kualitas ${QUALITY_LABELS[props.quality??'auto'].toLowerCase()} · FPS terukur saat animasi berjalan`}>{props.motionEnabled===false?'Animasi dijeda':fps===null?'Mengukur…':`${fps} FPS`}</output>}{status==='loading'&&<div className="model-loading" role="status"><span className="loading-bar"/><strong>Menata kawasan pesisir…</strong><span>Memuat geometri kawasan dan kit intervensi</span></div>}{status==='error'&&<div className="model-loading model-load-error" role="alert"><strong>Aset 3D belum dapat dimuat.</strong><span>Periksa koneksi atau gunakan peta 2D.</span><button className="button button-primary" onClick={()=>setAttempt(value=>value+1)}>Coba muat ulang model</button><button className="text-link" onClick={props.onUnavailable}>Gunakan mode 2D</button></div>}</div>;
 }

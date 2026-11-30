@@ -69,5 +69,6 @@ export class SceneBatches {
 
 export function pickedAssetId(hit: THREE.Intersection): string | undefined {
   if (hit.instanceId !== undefined) return hit.object.userData.assetIds?.[hit.instanceId];
+  if(hit.faceIndex!==undefined&&hit.faceIndex!==null)return hit.object.userData.assetIdsByFace?.[hit.faceIndex]??hit.object.userData.assetId;
   return hit.object.userData.assetId as string | undefined;
 }

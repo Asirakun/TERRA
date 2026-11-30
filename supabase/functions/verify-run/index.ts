@@ -1,7 +1,7 @@
 // Deploy only after applying the migration and seed to your own Supabase project.
 // Computation uses the same source as the browser; client masks are never accepted.
 import { createClient } from 'npm:@supabase/supabase-js@2.119.2';
-import { DEMO } from '../../../src/lib/dataset.ts';
+import { datasetById } from '../../../src/lib/dataset.ts';
 import { createRun, sha256, SimulationError } from '../../../src/lib/simulation/engine.ts';
 
 const cors = { 'Access-Control-Allow-Origin': Deno.env.get('TERRA_ALLOWED_ORIGIN') ?? '', 'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type, idempotency-key, x-supabase-client-platform, x-supabase-client-platform-version, x-supabase-client-runtime, x-supabase-client-runtime-version', 'Access-Control-Allow-Methods': 'POST, OPTIONS', 'Vary': 'Origin' };
@@ -43,7 +43,8 @@ Deno.serve(async request => {
     if (!revision) return json(404, { error: { code: 'NOT_FOUND' } });
     const { data: scenario } = await admin.from('scenarios').select('id,owner_id,deleted_at').eq('id', revision.scenario_id).maybeSingle();
     if (!scenario || scenario.owner_id !== user.id || scenario.deleted_at) return json(404, { error: { code: 'NOT_FOUND' } });
-    if (revision.dataset_version_id !== DEMO.id) return json(422, { error: { code: 'DATASET_INCOMPATIBLE' } });
+    const DEMO=datasetById(revision.dataset_version_id);
+    if (!DEMO) return json(422, { error: { code: 'DATASET_INCOMPATIBLE' } });
     const payloadHash = await sha256({ revisionId: revision.id });
     const { data: claim, error: claimError } = await admin.rpc('claim_run', { p_actor: user.id, p_key: key, p_payload_hash: payloadHash });
     if (claimError || !claim) return json(claimError?.message.includes('RATE_LIMITED') ? 429 : 409, { error: { code: claimError?.message.includes('IDEMPOTENCY_CONFLICT') ? 'IDEMPOTENCY_CONFLICT' : claimError?.message.includes('RATE_LIMITED') ? 'RATE_LIMITED' : 'RUN_IN_PROGRESS', retryable: true } });
