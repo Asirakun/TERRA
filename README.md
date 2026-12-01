@@ -8,6 +8,8 @@ Peta utama adalah lingkungan 3D buatan Blender: tanah halus mengikuti DSM dan ga
 
 Scene yang dapat diedit: `assets/blender/terra_eretan_world.blend`. Bangun ulang dengan `npm run assets:world`; tambahkan `-- --render` untuk pratinjau. Runtime memakai empat modul GLB, instance untuk objek berulang dan dua mesh rumah. Penghalusan tampilan tidak mengubah grid analisis 30 m, datum, checksum atau metrik genangan.
 
+Penempatan tanggul menerima daratan dan perairan yang terpetakan. **Gambar di peta → Ikuti sisi laut** membuat saran jalur berdasarkan pantai OSM, menjauhi footprint rumah. Jalur manual memeriksa benturan sepanjang segmen serta lebar kaki tanggul dan jarak visual 2 m; pratinjau berubah merah jika terlalu dekat. Jalur lama yang bersinggungan dapat digeser melalui **Geser tanggul ke sisi laut**. Peninggian area tetap dibatasi pada daratan. Efek pemecah gelombang, penutupan kolam laut, pompa dan kondisi awal air sisi terlindung belum dimodelkan: sel laut tetap merupakan sumber air, sehingga penempatan tanggul laut saja tidak membuktikan penurunan genangan. Jarak visual bukan standar desain konstruksi.
+
 ## Menjalankan
 
 Gunakan Node.js 22 LTS:
@@ -32,7 +34,7 @@ Preview ada di `http://127.0.0.1:3010`. Netlify menyajikan direktori `out`; `net
 1. Pilih Skenario Dasar, Muka Air Tinggi, atau Perlindungan Pesisir. Contoh merupakan eksperimen, bukan kondisi banjir teramati.
 2. Ubah muka air EGM2008 atau penurunan hipotetis. Air dan penanda merah mengikuti pratinjau langsung. **Perbarui analisis** menetapkan snapshot metrik, prioritas, perbandingan, dan laporan.
 3. Klik bangunan untuk melihat ID sumber, koordinat dan paparan di panel kanan. **Fokus bangunan terpilih** memperbesar kawasan sekitarnya. Tinggi bangunan yang tidak tersedia tidak diisi sebagai hasil pengukuran.
-4. Pilih **Gambar di peta**, lalu klik dua titik daratan. Tanggul virtual naik dari bawah dengan animasi. Studio Mitigasi menyediakan garis/poligon, koordinat keyboard, edit, toggle, undo dan redo.
+4. Pilih **Gambar di peta**, lalu klik dua titik daratan atau perairan, atau gunakan **Ikuti sisi laut**. Jalur terlalu dekat rumah ditolak. Tanggul virtual naik dari bawah dengan animasi. Studio Mitigasi menyediakan garis/poligon, koordinat keyboard, edit, toggle, undo dan redo.
 5. Simpan skenario, bandingkan A/B dengan dataset yang sama, lalu ekspor PDF, CSV atau JSON yang dapat diimpor ulang.
 6. Periksa halaman Sumber Data untuk metadata, prakiraan BMKG dan rambu titik kumpul BPBD. Prioritas & Siaga menampilkan enam sektor kajian dan checklist kesiapsiagaan.
 

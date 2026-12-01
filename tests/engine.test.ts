@@ -61,10 +61,11 @@ test('asset counts include facilities once and use half-open cell boundaries', (
 test('zero inundation distinguishes mean depth N/A from maximum depth 0', () => {
   const result = simulate(grid(2, [-1000, 2000]), input); assert.equal(result.metrics.maxDepthMm, 0); assert.equal(result.metrics.meanDepthMm, null);
 });
-test('geometry validation rejects crossing polygons, sea cells, and invalid heights', () => {
+test('geometry validation rejects crossing polygons, raised sea cells, and invalid heights', () => {
   const ds = createDemoDataset();
   assert.throws(() => validateIntervention(ds, { ...demoLevee(), kind: 'raise_area', coordinates: [[30, 100], [100, 180], [30, 180], [100, 100]] }), /luas|berpotongan/);
-  assert.throws(() => validateIntervention(ds, { ...demoLevee(), coordinates: [[0, 0], [100, 0]] }), /daratan/);
+  assert.doesNotThrow(() => validateIntervention(ds, { ...demoLevee(), coordinates: [[0, 0], [100, 0]] }));
+  assert.throws(() => validateIntervention(ds, { ...demoLevee(),kind:'raise_area',heightMm:500, coordinates: [[0, 0], [100, 0],[100,10],[0,10]] }), /daratan/);
   assert.throws(() => validateIntervention(ds, { ...demoLevee(), heightMm: Number.NaN }), /Tinggi/);
 });
 test('disabled barriers have no effect and a lower crest never lowers ground', () => {

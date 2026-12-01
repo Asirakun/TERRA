@@ -160,6 +160,12 @@
 }
 .map-quality select { max-width:102px; height:34px; border:1px solid #dbe7f6; border-radius:7px; color:#53779e; background:#fff; padding:0 7px; font:inherit; font-size:11px; cursor:pointer; }
 .world-layer-note { margin:9px 0 0; padding-top:10px; border-top:1px solid #dce7f3; font-size:10px; line-height:1.7; color:#6a88a6; }
+.levee-clearance-hint { position:absolute; z-index:20; padding:7px 10px; border:1px solid #b6d9d3; border-radius:7px; color:#287d73; background:#f6fffcf5; font-size:10px; max-width:220px; pointer-events:none; box-shadow:0 3px 14px #203b5714; }
+.levee-clearance-hint[hidden] { display:none; }
+.levee-clearance-hint[data-blocked=true] { color:#af3548; border-color:#e7aeba; background:#fff6f7f5; }
+.coastal-alignment-note { padding:12px; margin:12px 0; border:1px solid #d9e5f1; border-radius:9px; background:#f6faff; color:#5e7e9d; font-size:11px; line-height:1.8; }
+.coastal-alignment-note button { display:block; margin-top:8px; }
+.intervention-row .levee-overlap-note { color:#a74654; font-size:11px; max-width:500px; margin-top:7px; }
 .map-data-attribution { position:absolute; bottom:3px; left:14px; z-index:6; display:flex; gap:5px; color:#587ba1; background:#eaf5fce8; padding:1px 4px; border-radius:3px; font-size:8px; line-height:1.6; }
 .map-data-attribution a:hover { text-decoration:underline; }
 .real-data-limitations { margin-top:20px; padding:24px; color:#5d7da0; }

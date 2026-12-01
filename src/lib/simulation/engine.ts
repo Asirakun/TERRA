@@ -88,7 +88,8 @@ export function validateIntervention(dataset: Dataset, item: Intervention): void
   }
   const cells = interventionCells(dataset, item);
   if (!cells.length) fail('EMPTY_INTERVENTION', 'Intervensi belum mencakup sel. Perbesar atau geser geometri.');
-  if (cells.some(i => dataset.domain[i] !== 1)) fail('OUTSIDE_LAND', 'Intervensi harus berada di daratan yang memiliki data elevasi.');
+  if (item.kind==='raise_area'&&cells.some(i => dataset.domain[i] !== 1)) fail('OUTSIDE_LAND', 'Peninggian area harus berada di daratan yang memiliki data elevasi.');
+  if(item.kind==='levee'&&cells.some(i=>![1,2].includes(dataset.domain[i])))fail('OUTSIDE_DOMAIN','Tanggul hanya dapat ditempatkan di daratan atau perairan yang terpetakan; hindari area NoData.');
 }
 export function validate(dataset: Dataset, input: ScenarioInput, enforceParameterStep = true): void {
   const n = dataset.width * dataset.height;
@@ -145,6 +146,7 @@ export function simulate(dataset: Dataset, input: ScenarioInput): SimulationOutp
   const warnings = [dataset.mode==='real'?'Data pemetaan nyata; muka air dan penurunan tanah adalah parameter skenario, bukan pengamatan kondisi saat ini.':'Data sintetis untuk demonstrasi; bukan peta risiko aktual suatu wilayah.', 'Model statis tidak menghitung waktu datang, aliran, gelombang, atau kegagalan tanggul.',...(dataset.qualityNotes??[])];
   if (unknown) warnings.push(`${unknown} sel NoData dapat memengaruhi konektivitas; area ini tidak dianggap kering.`);
   if (input.interventions.some(x => x.enabled)) warnings.push('Tanggul adalah penghalang ideal selebar minimal satu sel. Model tidak menilai redistribusi air atau keamanan struktur.');
+  if(input.interventions.some(item=>item.enabled&&item.kind==='levee'&&interventionCells(dataset,item).some(i=>dataset.domain[i]===2)))warnings.push('Tanggul di perairan diperbolehkan sebagai rancangan visual. Sel laut tetap menjadi sumber muka air dalam model statis ini; pemecahan gelombang, penutupan kolam laut dan pengurasan air belum dimodelkan. Jangan menyimpulkan perlindungan daratan dari penempatan tanggul laut saja.');
   if (Array.from(mask).some((v, i) => v === 2 && (i % w === 0 || i % w === w - 1 || i >= n - w))) warnings.push('Genangan menyentuh batas domain nonlaut; hasil sensitif terhadap batas model.');
   return { mask: Array.from(mask), depth: Array.from(depth), effectiveElevation: Array.from(z), barriers: Array.from(crest), exposure, warnings, metrics: {
     areaInundatedM2: wet * dataset.cellSizeM ** 2, areaValidM2: valid * dataset.cellSizeM ** 2, areaUnknownM2: unknown * dataset.cellSizeM ** 2,

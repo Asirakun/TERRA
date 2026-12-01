@@ -15,6 +15,7 @@ import { createRealBuildings } from '@/lib/real-scene';
 import { createRealRoadGeometry } from '@/lib/real-roads';
 import {loadCoastalWorld,cloneWorldGround,type WorldLibrary} from '@/lib/world-assets';
 import {worldHeight,shoreDistance,worldOceanGeometry,utilityWireGeometry} from '@/lib/coastal-world';
+import {leveeConflicts,LEVEE_FOOT_HALF_WIDTH_M,BUILDING_VISUAL_GAP_M} from '@/lib/levee-placement';
 import type { Intervention, Layers, Point, ScenarioInput, SimulationRun, SimulationOutput } from '@/lib/types';
 
 const EXAGGERATION = 1;
@@ -83,6 +84,7 @@ function exposureMarkerTexture(){
 export default function TerrainScene(props:Props){
   const hostRef=useRef<HTMLDivElement>(null),api=useRef<Handle|null>(null),latest=useRef(props);latest.current=props;
   const unknownAnchor=useRef<HTMLDivElement>(null),[unknownOpen,setUnknownOpen]=useState(false);
+  const drawingFeedback=useRef<HTMLDivElement>(null);
   const[status,setStatus]=useState<'loading'|'ready'|'error'>('loading'),[attempt,setAttempt]=useState(0),[fps,setFps]=useState<number|null>(null);
   useEffect(()=>{
     const host=hostRef.current;if(!host)return;
@@ -126,6 +128,7 @@ export default function TerrainScene(props:Props){
     const gridGroup=new THREE.Group();world.add(gridGroup);
     const drawingGroup=new THREE.Group();world.add(drawingGroup);
     const hoverLine=new THREE.Line(new THREE.BufferGeometry(),new THREE.LineDashedMaterial({color:'#2563eb',dashSize:2,gapSize:1.2,depthTest:false}));hoverLine.renderOrder=15;hoverLine.visible=false;world.add(hoverLine);
+    const hoverArea=new THREE.Mesh(new THREE.BufferGeometry(),new THREE.MeshBasicMaterial({color:'#2c9e91',transparent:true,opacity:.2,depthTest:false,depthWrite:false,side:THREE.DoubleSide}));hoverArea.renderOrder=14;hoverArea.visible=false;world.add(hoverArea);
     const alertTexture=exposureMarkerTexture(),alertMaterial=new THREE.MeshBasicMaterial({map:alertTexture,depthTest:false,depthWrite:false,transparent:true,side:THREE.DoubleSide});
     const alerts=new THREE.InstancedMesh(new THREE.PlaneGeometry(6,7.5).translate(0,3.75,0),alertMaterial,DEMO.assets.length);alerts.count=0;alerts.renderOrder=10;alerts.frustumCulled=false;alerts.instanceMatrix.setUsage(THREE.DynamicDrawUsage);world.add(alerts);
     const markerPositions:THREE.Vector3[]=[],markerMatrix=new THREE.Matrix4(),markerScale=new THREE.Vector3(1,1,1);
@@ -201,7 +204,7 @@ export default function TerrainScene(props:Props){
             const[a,b]=[item.coordinates[i-1],item.coordinates[i]],dx=b[0]-a[0],dy=b[1]-a[1],distance=Math.hypot(dx,dy),count=Math.ceil(distance/10);
             for(let j=0;j<count;j++){
               const p:Point=[a[0]+dx*j/count,a[1]+dy*j/count],q:Point=[a[0]+dx*(j+1)/count,a[1]+dy*(j+1)/count],x=(p[0]+q[0])/2,y=(p[1]+q[1])/2;
-              const baseY=worldLibrary?Math.min(pointHeight(p[0],p[1]),pointHeight(q[0],q[1]),pointHeight(x,y))-.05:leveeBaseElevation(DEMO,currentElevation,p,q),wall=Math.max(.2,item.heightMm/1000-baseY),group=addAsset('levee_straight',x,y,1,container);
+              const baseY=leveeBaseElevation(DEMO,currentElevation,p,q,worldLibrary?pointHeight:undefined)-.05,wall=Math.max(.2,item.heightMm/1000-baseY),group=addAsset('levee_straight',x,y,1,container);
               if(group){group.position.y=baseY;group.rotation.y=-Math.atan2(dy,dx);group.scale.set(distance/count/10,wall/2.1,.85);riseDistance=Math.max(riseDistance,wall/2.1*3.3+1);}
             }
           }
@@ -216,6 +219,7 @@ export default function TerrainScene(props:Props){
       interventionsInitialized=true;
       if(changed)interventionBatch.rebuild();
       renderer.domElement.dataset.leveeCount=String(items.filter(i=>i.kind==='levee').length);
+      renderer.domElement.dataset.marineLeveeCount=String(items.filter(i=>i.kind==='levee'&&interventionCells(DEMO,i).some(c=>DEMO.domain[c]===2)).length);
     };
     handle.setView=(reset=false)=>{
       const next=latest.current.viewMode??'perspective';
@@ -230,9 +234,9 @@ export default function TerrainScene(props:Props){
       controls.enabled=false;handle.dirty=true;
     };
     handle.draw=()=>{
-      disposeOwned(drawingGroup);drawingGroup.clear();hoverLine.visible=false;
+      disposeOwned(drawingGroup);drawingGroup.clear();hoverLine.visible=false;hoverArea.visible=false;if(drawingFeedback.current)drawingFeedback.current.hidden=true;
       const points=latest.current.drawPoints??[];
-      const vectors=points.map(([x,y])=>new THREE.Vector3(x-HALF_W,pointHeight(x,y)+.6,y-HALF_H));
+      const vectors=points.map(([x,y])=>new THREE.Vector3(x-HALF_W,Math.max(pointHeight(x,y),level)+.6,y-HALF_H));
       if(vectors.length){const material=new THREE.MeshBasicMaterial({color:'#2563eb',depthTest:false});
       for(const position of vectors){const dot=new THREE.Mesh(new THREE.SphereGeometry(1.5,12,8),material);dot.position.copy(position);dot.renderOrder=15;drawingGroup.add(dot);}}
       if(vectors.length>1){const path=latest.current.drawKind==='raise_area'&&vectors.length>2?[...vectors,vectors[0]]:vectors;const line=new THREE.Line(new THREE.BufferGeometry().setFromPoints(path),new THREE.LineBasicMaterial({color:'#2563eb',depthTest:false}));line.renderOrder=15;drawingGroup.add(line);}
@@ -354,12 +358,27 @@ export default function TerrainScene(props:Props){
       const hits=raycaster.intersectObjects([...buildingBatch.group.children.filter(object=>object.visible),...(realBuildings?.group.children.filter(object=>object.visible)??[]),alerts]);
       const id=hits.map(pickedAssetId).find(Boolean);if(id)latest.current.onSelect(id);
     };
+    let lastHoverCheck=0;
     const pointerMove=(e:PointerEvent)=>{
-      const points=latest.current.drawPoints;if(!latest.current.onPoint||!points?.length)return;
-      pointerRay(e);const hit=raycaster.intersectObject(ground)[0];hoverLine.visible=!!hit;
-      if(hit){const[x,y]=points[points.length-1];hoverLine.geometry.dispose();hoverLine.geometry=new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(x-HALF_W,pointHeight(x,y)+.65,y-HALF_H),hit.point.clone().add(new THREE.Vector3(0,.65,0))]);hoverLine.computeLineDistances();}handle.dirty=true;
+      const points=latest.current.drawPoints??[];if(!latest.current.onPoint||performance.now()-lastHoverCheck<55)return;lastHoverCheck=performance.now();
+      pointerRay(e);const hit=raycaster.intersectObject(ground)[0];hoverLine.visible=!!hit&&points.length>0;hoverArea.visible=false;
+      if(hit){
+        const x=hit.point.x+HALF_W,y=hit.point.z+HALF_H,inside=x>=0&&y>=0&&x<=MAP_W&&y<=MAP_H;
+        if(!inside){hoverLine.visible=false;if(drawingFeedback.current)drawingFeedback.current.hidden=true;return;}
+        const end:Point=[x,y],start=points.at(-1)??end,conflicts=latest.current.drawKind==='levee'?leveeConflicts(DEMO,[...points,end]):[];
+        const blocked=conflicts.length>0,color=blocked?'#df4455':'#218c81',surfaceY=Math.max(pointHeight(x,y),pointHeight(start[0],start[1]),level)+.7;
+        renderer.domElement.dataset.drawClearance=blocked?'blocked':'clear';renderer.domElement.dataset.drawConflictCount=String(conflicts.length);
+        hoverLine.material.color.set(color);hoverArea.material.color.set(color);
+        hoverLine.geometry.dispose();hoverLine.geometry=new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(start[0]-HALF_W,Math.max(pointHeight(start[0],start[1]),level)+.7,start[1]-HALF_H),new THREE.Vector3(x-HALF_W,Math.max(pointHeight(x,y),level)+.7,y-HALF_H)]);hoverLine.computeLineDistances();
+        if(latest.current.drawKind==='levee'){
+          const dx=x-start[0],dy=y-start[1],length=Math.hypot(dx,dy),half=LEVEE_FOOT_HALF_WIDTH_M+BUILDING_VISUAL_GAP_M,nx=length?-dy/length*half:half,ny=length?dx/length*half:0;
+          const polygon=length?[[start[0]+nx,start[1]+ny],[x+nx,y+ny],[x-nx,y-ny],[start[0]-nx,start[1]-ny]]:[[x-half,y-half],[x+half,y-half],[x+half,y+half],[x-half,y+half]];
+          hoverArea.geometry.dispose();hoverArea.geometry=new THREE.BufferGeometry().setAttribute('position',new THREE.Float32BufferAttribute([0,1,2,0,2,3].flatMap(i=>[polygon[i][0]-HALF_W,surfaceY,polygon[i][1]-HALF_H]),3));hoverArea.visible=true;
+          const feedback=drawingFeedback.current;if(feedback){const bounds=host.getBoundingClientRect();feedback.hidden=false;feedback.dataset.blocked=String(blocked);feedback.textContent=blocked?`${conflicts.length} bangunan terlalu dekat. Geser jalur.`:'Jalur bebas footprint bangunan';feedback.style.left=`${Math.min(host.clientWidth-220,Math.max(12,e.clientX-bounds.left+16))}px`;feedback.style.top=`${Math.min(host.clientHeight-50,Math.max(10,e.clientY-bounds.top+16))}px`;}
+        }
+      }else if(drawingFeedback.current)drawingFeedback.current.hidden=true;handle.dirty=true;
     };
-    const pointerLeave=()=>{hoverLine.visible=false;handle.dirty=true;};
+    const pointerLeave=()=>{hoverLine.visible=false;hoverArea.visible=false;if(drawingFeedback.current)drawingFeedback.current.hidden=true;handle.dirty=true;};
     const lost=(event:Event)=>{event.preventDefault();latest.current.onUnavailable();};renderer.domElement.addEventListener('pointerdown',pointerDown);renderer.domElement.addEventListener('click',click);renderer.domElement.addEventListener('pointermove',pointerMove);renderer.domElement.addEventListener('pointerleave',pointerLeave);renderer.domElement.addEventListener('webglcontextlost',lost);
     handle.setView();handle.draw();
     // Two Blender-authored settlement meshes retain source feature IDs and
@@ -393,6 +412,7 @@ export default function TerrainScene(props:Props){
   useEffect(()=>{if(props.focusRequest)api.current?.focus();},[props.focusRequest]);
   useEffect(()=>{api.current?.setView(true);},[props.cameraReset]);
   return <div className="terrain-scene" ref={hostRef} data-model-status={status}>
+    {props.onPoint&&<div className="levee-clearance-hint" ref={drawingFeedback} hidden/>}
     {status==='ready'&&props.immersive&&UNKNOWN_AREA_M2>0&&!props.onPoint&&<div className="unknown-area-anchor" ref={unknownAnchor}>
       <button className="unknown-area-label" aria-label="Penjelasan area tanpa data elevasi" aria-expanded={unknownOpen} onClick={()=>setUnknownOpen(value=>!value)}><i aria-hidden="true"/>Elevasi kosong</button>
       {unknownOpen&&<div className="unknown-area-note" role="note"><button aria-label="Tutup penjelasan area tanpa data" onClick={()=>setUnknownOpen(false)}>×</button><strong>Data elevasi belum tersedia</strong><p>Status genangan pada area berarsir ({UNKNOWN_AREA_M2.toLocaleString('id-ID')} m²) belum dapat ditentukan.</p></div>}

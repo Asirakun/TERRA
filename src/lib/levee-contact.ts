@@ -11,17 +11,17 @@ const EPS = 1e-6;
 function groundAt(dataset: Dataset, elevations: number[], point: Point) {
   const c=Math.min(dataset.width-1,Math.max(0,Math.floor(point[0]/dataset.cellSizeM)));
   const r=Math.min(dataset.height-1,Math.max(0,Math.floor(point[1]/dataset.cellSizeM)));
-  return elevations[r*dataset.width+c]/1000;
+  const i=r*dataset.width+c;return dataset.domain[i]===2&&dataset.bathymetryAvailable===false?-2:elevations[i]/1000;
 }
 
 /** Sink the foot below both sides of stepped terrain; keep the crest absolute. */
-export function leveeBaseElevation(dataset: Dataset, elevations: number[], a: Point, b: Point): number {
+export function leveeBaseElevation(dataset: Dataset, elevations: number[], a: Point, b: Point,displayHeight?:(x:number,y:number)=>number): number {
   const length=Math.hypot(b[0]-a[0],b[1]-a[1]);
-  if(!length)return groundAt(dataset,elevations,a);
+  if(!length)return displayHeight?.(a[0],a[1])??groundAt(dataset,elevations,a);
   const nx=-(b[1]-a[1])/length,ny=(b[0]-a[0])/length;
   const samples:number[]=[];
   for(const t of [0,.5,1])for(const offset of [-LEVEE_BASE_HALF_WIDTH,0,LEVEE_BASE_HALF_WIDTH])
-    samples.push(groundAt(dataset,elevations,[a[0]+(b[0]-a[0])*t+nx*offset,a[1]+(b[1]-a[1])*t+ny*offset]));
+    {const p:Point=[a[0]+(b[0]-a[0])*t+nx*offset,a[1]+(b[1]-a[1])*t+ny*offset];samples.push(displayHeight?.(p[0],p[1])??groundAt(dataset,elevations,p));}
   return Math.min(...samples);
 }
 

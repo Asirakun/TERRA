@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { clickTopPoint } from './scene-helpers';
+import { clickTopPoint,PICK_ASSET } from './scene-helpers';
 
 test('2D uses the same Blender scene; two map clicks build an animated levee without moving the camera',async({page})=>{
   const errors:string[]=[];page.on('pageerror',error=>errors.push(error.message));
@@ -16,13 +16,14 @@ test('2D uses the same Blender scene; two map clicks build an animated levee wit
   const metrics=await page.locator('.metric-value').first().innerText(),bounds=await canvas.boundingBox();
   await page.getByRole('button',{name:'Gambar di peta Tanggul',exact:true}).click();
   await expect(page.getByRole('region',{name:'Gambar tanggul',exact:true})).toBeVisible();
-  await clickTopPoint(page,180,380);await expect(page.locator('.draw-live-status')).toHaveText('Pilih titik akhir tanggul.');
+  await clickTopPoint(page,450,60);await expect(page.locator('.draw-live-status')).toHaveText('Pilih titik akhir tanggul.');
   await page.keyboard.press('Escape');await expect(page.getByRole('region',{name:'Gambar tanggul',exact:true})).toHaveCount(0);
   await expect(canvas).toHaveAttribute('data-levee-count','0');
   await page.getByRole('button',{name:'Gambar di peta Tanggul',exact:true}).click();
   // Known visible points on the map in the deterministic 1440 x 1000 top view.
-  await clickTopPoint(page,450,60);await expect(page.locator('.quick-levee-panel .field-error')).toContainText('Pilih titik pada daratan');
-  await clickTopPoint(page,180,380);await expect(page.locator('.draw-live-status')).toHaveText('Pilih titik akhir tanggul.');
+  await clickTopPoint(page,PICK_ASSET.x,PICK_ASSET.y);await expect(page.locator('.quick-levee-panel .field-error')).toContainText('terlalu dekat');
+  await expect(canvas).toHaveAttribute('data-levee-count','0');
+  await clickTopPoint(page,450,60);await expect(page.locator('.draw-live-status')).toHaveText('Pilih titik akhir tanggul.');
   // Observe the entire short animation, including frames before Playwright's next action.
   await canvas.evaluate(element=>{
     const samples:number[]=[];element.setAttribute('data-rise-samples','[]');
@@ -33,8 +34,9 @@ test('2D uses the same Blender scene; two map clicks build an animated levee wit
     });
     observer.observe(element,{attributes:true,attributeFilter:['data-levee-rise-progress']});
   });
-  await clickTopPoint(page,700,380);
+  await clickTopPoint(page,700,60);
   await expect(canvas).toHaveAttribute('data-levee-count','1');
+  await expect(canvas).toHaveAttribute('data-marine-levee-count','1');
   await expect.poll(async()=>JSON.parse(await canvas.getAttribute('data-rise-samples')??'[]').some((value:number)=>value>=0&&value<1)).toBe(true);
   await expect(canvas).toHaveAttribute('data-levee-rise-progress','1.000');
   await page.getByRole('button',{name:'Atur layer peta',exact:true}).click();
@@ -52,6 +54,23 @@ test('2D uses the same Blender scene; two map clicks build an animated levee wit
   await expect(canvas).toHaveAttribute('data-view','perspective');await expect(canvas).toHaveAttribute('data-camera-transition','idle');
   await expect(canvas).toHaveAttribute('data-scene-identity','retained');
   await page.screenshot({path:'test-results/levee-built.png'});expect(errors).toEqual([]);
+});
+
+test('source coastline suggestion relocates an overlapping legacy levee without moving houses',async({page})=>{
+  await page.goto('/');const canvas=page.locator('canvas');await expect(canvas).toHaveAttribute('data-scene-ready','true',{timeout:45000});
+  await page.getByRole('button',{name:'Jeda animasi',exact:true}).click();
+  await page.locator('#active-scenario').selectOption({label:'Perlindungan Pesisir'});
+  await expect(page.getByText('Jalur tanggul terlalu dekat dengan bangunan.',{exact:true})).toBeVisible();
+  await page.getByRole('button',{name:'Geser tanggul ke sisi laut',exact:true}).click();
+  await expect(canvas).toHaveAttribute('data-marine-levee-count','1');
+  await expect(page.getByText('Jalur tanggul terlalu dekat dengan bangunan.',{exact:true})).toHaveCount(0);
+  await expect(page.locator('.flood-marker-legend')).toContainText('analisis belum diperbarui');
+  await page.getByRole('button',{name:'Perbarui analisis',exact:false}).click();
+  await expect(page.locator('.metric-value').first()).toContainText('23,67');
+  await page.getByRole('button',{name:'Simpan',exact:true}).click();
+  await expect(page.getByRole('status').filter({hasText:'Skenario disimpan'})).toBeVisible();
+  await page.reload();await expect(canvas).toHaveAttribute('data-scene-ready','true',{timeout:45000});
+  await expect(canvas).toHaveAttribute('data-marine-levee-count','1');
 });
 
 test('protected scenario has water up to the levee face and maintains its saved numerical result',async({page})=>{
