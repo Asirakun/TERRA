@@ -16,6 +16,14 @@ test('adjacent cells share their interior but preserve vertical bed steps',()=>{
   assert.equal(flat.positions.length/3,60);assert.equal(step.positions.length/3,66);
   assert.ok(step.ground.includes(.1)&&step.ground.includes(.4));
 });
+
+test('a refined surface aligns with the terrain grid and keeps its boundary closed',()=>{
+  const data=floodVolume(dataset([1],[300]),[2],[300],true,[],true,undefined,0,[],5);
+  assert.equal(data.face.filter(face=>face===0).length,24);
+  assert.equal(data.face.filter(face=>face===2).length,24);
+  assert.equal(data.face.filter(face=>face===1).length,48);
+  for(let i=0;i<data.positions.length;i+=3){assert.equal(Math.abs(data.positions[i]%5),0);assert.equal(Math.abs(data.positions[i+2]%5),0);}
+});
 test('dry and unknown cells do not create water volume; ocean bed uses actual elevation',()=>{
   const data=floodVolume(dataset([2,1,3],[-900,300,300]),[3,1,4],[-900,300,300]);
   assert.equal(data.wetCells,1);assert.ok(data.ground.every(y=>y===-.9));

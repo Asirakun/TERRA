@@ -7,6 +7,7 @@ import { simulate, interventionCells,UNKNOWN_DEPTH } from '@/lib/simulation/engi
 import {settledFlood,floodTransition,floodFrame,fractionContains,type FloodFrame,type FloodTransition} from '@/lib/flood-front';
 import { disposeOwned, loadAssetLibrary, loadEretanSettlement, type AssetLibrary } from '@/lib/scene-assets';
 import { floodVolume, alertElevation } from '@/lib/flood-volume';
+import {floodBoundaryPatches} from '@/lib/flood-boundary';
 import { leveeWaterContacts, leveeBaseElevation } from '@/lib/levee-contact';
 import { SceneBatches, pickedAssetId } from '@/lib/scene-batches';
 import { fitDistrict } from '@/lib/scene-framing';
@@ -15,7 +16,7 @@ import { unknownRegions, unknownMaskHeight, type UnknownRegion } from '@/lib/unk
 import { createRealBuildings } from '@/lib/real-scene';
 import { createRealRoadGeometry } from '@/lib/real-roads';
 import {loadCoastalWorld,cloneWorldGround,type WorldLibrary} from '@/lib/world-assets';
-import {worldHeight,shoreDistance,worldOceanGeometry,utilityWireGeometry} from '@/lib/coastal-world';
+import {worldHeight,worldMeshSample,shoreDistance,worldOceanGeometry,utilityWireGeometry} from '@/lib/coastal-world';
 import {leveeConflicts,LEVEE_FOOT_HALF_WIDTH_M,BUILDING_VISUAL_GAP_M} from '@/lib/levee-placement';
 import type { Intervention, Layers, Point, ScenarioInput, SimulationRun, SimulationOutput } from '@/lib/types';
 
@@ -48,12 +49,18 @@ function terrainGeometry(elevations: number[], elevationLayer: boolean) {
   }
   const geometry=new THREE.BufferGeometry();geometry.setAttribute('position',new THREE.Float32BufferAttribute(points,3));geometry.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));geometry.computeVertexNormals();return geometry;
 }
-function waterGeometry(mask:number[],elevations:number[],landWater:boolean,interventions:Intervention[],waterLevelMm:number,world?:WorldLibrary,frame?:FloodFrame){
+function waterGeometry(mask:number[],elevations:number[],landWater:boolean,interventions:Intervention[],waterLevelMm:number,world?:WorldLibrary,frame?:FloodFrame,barriers:number[]=[]){
+  const samples=new Map<string,[number,number]>(),rawSamples=new Map<string,[number,number]>();
+  const raw=(x:number,y:number):[number,number]=>{const key=`${x},${y}`;let result=rawSamples.get(key);if(!result){result=[worldHeight(world!.source,DEMO,elevations,x,y),shoreDistance(world!.source,x,y)];rawSamples.set(key,result);}return result;};
+  const sample=(x:number,y:number):[number,number]=>{const key=`${x},${y}`;let result=samples.get(key);if(!result){result=worldMeshSample(world!.source,DEMO,elevations,x,y,raw);samples.set(key,result);}return result;};
   const surfaces=frame?.levels.map((v,i)=>frame.fractions[i]>=1?v:UNKNOWN_DEPTH);
   const contacts=landWater?leveeWaterContacts(DEMO,mask,elevations,interventions,waterLevelMm,surfaces):[];
-  const data=floodVolume(DEMO,mask,elevations,landWater,contacts,!world,frame,waterLevelMm),geometry=new THREE.BufferGeometry(),shores:number[]=[],samples=new Map<string,[number,number]>();
-  for(let i=0;i<data.ground.length;i++){const x=data.positions[i*3]+HALF_W,y=data.positions[i*3+2]+HALF_H;if(world){const key=`${x},${y}`;let sampled=samples.get(key);if(!sampled){sampled=[worldHeight(world.source,DEMO,elevations,x,y),shoreDistance(world.source,x,y)];samples.set(key,sampled);}data.ground[i]=sampled[0];data.positions[i*3+1]=sampled[0];shores.push(i>=data.contactVertexStart?0:sampled[1]);}else shores.push(0);}
-  geometry.setAttribute('position',new THREE.Float32BufferAttribute(data.positions,3));geometry.setAttribute('aGround',new THREE.Float32BufferAttribute(data.ground,1));geometry.setAttribute('aTop',new THREE.Float32BufferAttribute(data.top,1));geometry.setAttribute('aFace',new THREE.Float32BufferAttribute(data.face,1));geometry.setAttribute('aShore',new THREE.Float32BufferAttribute(shores,1));geometry.setAttribute('aSurface',new THREE.Float32BufferAttribute(data.surface,1));geometry.userData.contactPatches=data.contactPatches;return geometry;
+  const boundaries=world&&landWater&&frame?floodBoundaryPatches(DEMO,mask,frame,barriers,(x,y)=>sample(x,y)[0],waterLevelMm,(x,y)=>sample(x,y)[1]):[];
+  // Sea cells straddling the mapped coastline also need a land-facing surface.
+  // The opposite clip signs meet at the same coastline without a bare strip.
+  const data=floodVolume(DEMO,mask,elevations,landWater,contacts,!world||landWater,frame,waterLevelMm,boundaries,world?DEMO.cellSizeM/3:undefined),geometry=new THREE.BufferGeometry(),shores:number[]=[];
+  for(let i=0;i<data.ground.length;i++){const x=data.positions[i*3]+HALF_W,y=data.positions[i*3+2]+HALF_H;if(world){const sampled=sample(x,y);data.ground[i]=sampled[0];data.positions[i*3+1]=sampled[0];shores.push(i>=data.contactVertexStart?0:sampled[1]);}else shores.push(0);}
+  geometry.setAttribute('position',new THREE.Float32BufferAttribute(data.positions,3));geometry.setAttribute('aGround',new THREE.Float32BufferAttribute(data.ground,1));geometry.setAttribute('aTop',new THREE.Float32BufferAttribute(data.top,1));geometry.setAttribute('aFace',new THREE.Float32BufferAttribute(data.face,1));geometry.setAttribute('aShore',new THREE.Float32BufferAttribute(shores,1));geometry.setAttribute('aSurface',new THREE.Float32BufferAttribute(data.surface,1));geometry.userData.contactPatches=data.contactPatches;geometry.userData.boundaryPatches=data.boundaryPatches;return geometry;
 }
 function waterMaterial(){return new THREE.ShaderMaterial({transparent:false,depthWrite:true,depthTest:true,side:THREE.DoubleSide,
   uniforms:{uTime:{value:0},uLevel:{value:.75},uWave:{value:1},uCoastClip:{value:0},uUseSurface:{value:0}},
@@ -158,7 +165,7 @@ export default function TerrainScene(props:Props){
       if(pond){const i=Math.floor(pond.y/10)*32+Math.floor(pond.x/10),ground=pointHeight(pond.x,pond.y);renderer.domElement.dataset.retentionStatus=DEMO.domain[i]===3?'unknown':result.mask[i]===2?(waterM>ground+1.4*pond.scale?'submerged':'inundated'):'dry';}
     };
     const refreshWater=()=>{
-      water.geometry.dispose();water.geometry=waterGeometry(liveResult.mask,liveResult.effectiveElevation,latest.current.layers.inundation,liveInput.interventions,liveInput.waterLevelMm,worldLibrary??undefined,visibleFlood);water.material.uniforms.uCoastClip.value=worldLibrary?-1:0;
+      water.geometry.dispose();water.geometry=waterGeometry(liveResult.mask,liveResult.effectiveElevation,latest.current.layers.inundation,liveInput.interventions,liveInput.waterLevelMm,worldLibrary??undefined,visibleFlood,liveResult.barriers);water.material.uniforms.uCoastClip.value=worldLibrary?-1:0;
       const positions=ocean.geometry.getAttribute('position'),surfaces=ocean.geometry.getAttribute('aSurface');
       if(positions&&surfaces){
         let indices=ocean.geometry.userData.waterSamples as Int32Array|undefined;
@@ -172,6 +179,7 @@ export default function TerrainScene(props:Props){
       }
       syncAlerts(liveResult,level);renderer.domElement.dataset.waterVolume='closed';
       renderer.domElement.dataset.waterContactPatches=String(water.geometry.userData.contactPatches);
+      renderer.domElement.dataset.waterBoundaryPatches=String(water.geometry.userData.boundaryPatches);
       renderer.domElement.dataset.floodProgress=visibleFlood.progress.toFixed(3);renderer.domElement.dataset.visibleWetCells=String(visibleFlood.fractions.filter((f,i)=>f>0&&DEMO.domain[i]===1).length);renderer.domElement.dataset.fullWetCells=String(visibleFlood.fractions.filter((f,i)=>f>=1&&DEMO.domain[i]===1).length);
       handle.dirty=true;
     };

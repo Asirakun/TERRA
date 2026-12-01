@@ -1,7 +1,7 @@
 import {test} from 'node:test';import assert from 'node:assert/strict';import {readFileSync} from 'node:fs';import {createHash} from 'node:crypto';
 import {GLTFLoader} from 'three/examples/jsm/loaders/GLTFLoader.js';import * as THREE from 'three';
 import {ACTIVE_DATASET as data,ACTIVE_BASELINE_INPUT as baseline} from '../src/lib/dataset';
-import {shoreDistance,worldHeight,utilityWireGeometry,type CoastalWorldSource,type WorldLayout} from '../src/lib/coastal-world';
+import {shoreDistance,worldHeight,worldMeshSample,utilityWireGeometry,type CoastalWorldSource,type WorldLayout} from '../src/lib/coastal-world';
 import {simulate} from '../src/lib/simulation/engine';import {floodVolume} from '../src/lib/flood-volume';import {createRealRoadGeometry} from '../src/lib/real-roads';
 const source=JSON.parse(readFileSync('public/models/eretan-world/source.json','utf8')) as CoastalWorldSource;
 const layout=JSON.parse(readFileSync('public/models/eretan-world/layout.json','utf8')) as WorldLayout;
@@ -23,6 +23,12 @@ test('actual Blender terrain exports a smooth shoreline mesh matching the runtim
     loaded.traverse(o=>{if(o instanceof THREE.Mesh){triangles+=(o.geometry.index?.count??o.geometry.getAttribute('position').count)/3;if(model.id==='terrain'){
       const geometry=o.geometry.clone().applyMatrix4(o.matrixWorld),p=geometry.getAttribute('position');assert.ok(geometry.getAttribute('_shore'));
       for(let i=0;i<p.count;i+=19)assert.ok(Math.abs(p.getY(i)-height(p.getX(i)+480,p.getZ(i)+360))<.003);
+      const ids=geometry.index!,shore=geometry.getAttribute('_shore');
+      for(let i=0;i<ids.count;i+=237){const corners=[ids.getX(i),ids.getX(i+1),ids.getX(i+2)],x=corners.reduce((n,j)=>n+p.getX(j)+480,0)/3,y=corners.reduce((n,j)=>n+p.getZ(j)+360,0)/3;if(x<0||y<0||x>960||y>720)continue;
+        const sampled=worldMeshSample(source,data,data.elevations,x,y);
+        assert.ok(Math.abs(sampled[0]-corners.reduce((n,j)=>n+p.getY(j),0)/3)<.003,'Water clipping must sample the rendered triangle, including between vertices.');
+        assert.ok(Math.abs(sampled[1]-corners.reduce((n,j)=>n+shore.getX(j),0)/3)<.003);
+      }
       assert.ok(p.count<40000);geometry.dispose();
     }}});assert.equal(triangles,model.triangles);
   }

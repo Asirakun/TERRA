@@ -43,6 +43,20 @@ export function worldHeight(source:CoastalWorldSource,data:Dataset,elevations:nu
   }
   const t=Math.min(1,d/30);return height*t*t*(3-2*t);
 }
+
+/** Sample the actual triangular display surface inside the study rectangle.
+ * Bilinear source interpolation can peak between mesh vertices; using it to
+ * clip water would reveal holes where the rendered triangle is already below
+ * water. Interpolate height and coast distance with the terrain's diagonal.
+ */
+export function worldMeshSample(source:CoastalWorldSource,data:Dataset,elevations:number[],x:number,y:number,raw?:(x:number,y:number)=>[number,number]):[number,number]{
+  const sample=raw??((x:number,y:number):[number,number]=>[worldHeight(source,data,elevations,x,y),shoreDistance(source,x,y)]);
+  const step=data.cellSizeM/3,w=data.width*data.cellSizeM,h=data.height*data.cellSizeM;
+  if(x<0||y<0||x>w||y>h)return sample(x,y);
+  const x0=Math.min(w-step,Math.floor(x/step)*step),y0=Math.min(h-step,Math.floor(y/step)*step),u=(x-x0)/step,v=(y-y0)/step;
+  const a=sample(x0,y0),b=sample(x0+step,y0+step),c=v>=u?sample(x0,y0+step):sample(x0+step,y0);
+  return v>=u?[a[0]*(1-v)+b[0]*u+c[0]*(v-u),a[1]*(1-v)+b[1]*u+c[1]*(v-u)]:[a[0]*(1-u)+b[0]*v+c[0]*(u-v),a[1]*(1-u)+b[1]*v+c[1]*(u-v)];
+}
 export function createWorldTerrain(source:CoastalWorldSource,data:Dataset,elevations:number[]){
   const[x0,y0]=source.bounds,w=data.width*data.cellSizeM,h=data.height*data.cellSizeM;
   const xs=[...new Set([...Array.from({length:source.columns},(_,i)=>x0+i*source.stepM),...Array.from({length:data.width*3+1},(_,i)=>i*data.cellSizeM/3)])].sort((a,b)=>a-b);
