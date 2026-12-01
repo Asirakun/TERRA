@@ -1,6 +1,6 @@
 import type { Dataset, Intervention, Point, ScenarioInput, SimulationOutput, SimulationRun } from '../types.ts';
 
-export const ALGORITHM_VERSION = 'connected-static-v1';
+export const ALGORITHM_VERSION = 'connected-static-v2';
 export const RASTERIZER_VERSION = 'supercover-center-v1';
 export const METRICS_VERSION = 'representative-point-v1';
 export const UNKNOWN_DEPTH = -2147483648;
@@ -116,16 +116,27 @@ export function simulate(dataset: Dataset, input: ScenarioInput): SimulationOutp
     else raise[i] = Math.max(raise[i], item.heightMm);
   }
   const z = Int32Array.from(dataset.elevations, (v, i) => dataset.domain[i] === 1 ? v - input.subsidenceMm + raise[i] : v);
-  const seen = new Uint8Array(n), queue = new Int32Array(n);
-  let head = 0, tail = 0;
-  for (let i = 0; i < n; i++) if (dataset.domain[i] === 2) { seen[i] = 1; queue[tail++] = i; }
-  while (head < tail) {
-    const i = queue[head++], c = i % w;
-    const neighbors = [i - w, c < w - 1 ? i + 1 : -1, i + w, c > 0 ? i - 1 : -1];
-    for (const j of neighbors) {
-      if (j < 0 || j >= n || seen[j] || dataset.domain[j] !== 1) continue;
-      if (input.waterLevelMm > Math.max(z[j], crest[j])) { seen[j] = 1; queue[tail++] = j; }
+  // Only the external ocean boundary supplies the imposed tide. Interior sea
+  // pixels no longer inject water behind a seawall. Blocked sea keeps a 0 m
+  // initial reference pool (or the lower imposed tide), never a drained bed.
+  const traverse=(waterMm:number,initialPool=false)=>{
+    const seen=new Uint8Array(n),queue=new Int32Array(n),parent=new Int32Array(n).fill(-1),distance=new Int32Array(n).fill(-1);
+    let head=0,tail=0;
+    for(let i=0;i<n;i++)if(dataset.domain[i]===2&&(initialPool||(i<w||i>=n-w||i%w===0||i%w===w-1))&&(initialPool||waterMm>crest[i])){seen[i]=1;distance[i]=0;queue[tail++]=i;}
+    while(head<tail){const i=queue[head++],c=i%w;
+      for(const j of[i-w,c<w-1?i+1:-1,i+w,c?i-1:-1]){
+        if(j<0||j>=n||seen[j]||![1,2].includes(dataset.domain[j]))continue;
+        const threshold=dataset.domain[j]===2?crest[j]:Math.max(z[j],crest[j]);
+        if(waterMm>threshold){seen[j]=1;parent[j]=i;distance[j]=distance[i]+1;queue[tail++]=j;}
+      }
     }
+    return{seen,parent,distance};
+  };
+  const external=traverse(input.waterLevelMm),retainedLevel=Math.min(0,input.waterLevelMm),retained=traverse(retainedLevel,true);
+  const waterSurface=new Int32Array(n).fill(UNKNOWN_DEPTH);
+  for(let i=0;i<n;i++){
+    if(external.seen[i])waterSurface[i]=input.waterLevelMm;
+    else if(retained.seen[i])waterSurface[i]=retainedLevel;
   }
   const mask = new Uint8Array(n), depth = new Int32Array(n).fill(UNKNOWN_DEPTH);
   let wet = 0, valid = 0, unknown = 0, sum = 0, max = 0;
@@ -133,10 +144,12 @@ export function simulate(dataset: Dataset, input: ScenarioInput): SimulationOutp
     if (dataset.domain[i] === 2) mask[i] = 3;
     else if (dataset.domain[i] === 3) { mask[i] = 4; unknown++; }
     else if (dataset.domain[i] === 1) {
-      valid++; mask[i] = seen[i] ? 2 : 1; depth[i] = seen[i] ? input.waterLevelMm - z[i] : 0;
-      if (seen[i]) { wet++; sum += depth[i]; max = Math.max(max, depth[i]); }
+      const flooded=waterSurface[i]!==UNKNOWN_DEPTH&&waterSurface[i]>z[i];
+      valid++; mask[i] = flooded ? 2 : 1; depth[i] = flooded ? waterSurface[i] - z[i] : 0;
+      if (flooded) { wet++; sum += depth[i]; max = Math.max(max, depth[i]); }
     }
   }
+  for(let i=0;i<n;i++)if(dataset.domain[i]===1&&mask[i]===2&&external.distance[i]<0){external.parent[i]=retained.parent[i];external.distance[i]=retained.distance[i];}
   const exposure = dataset.assets.map(asset => {
     const c = Math.floor(asset.x / dataset.cellSizeM), r = Math.floor(asset.y / dataset.cellSizeM), i = r * w + c;
     const known = c >= 0 && c < w && r >= 0 && r < dataset.height && (mask[i] === 1 || mask[i] === 2);
@@ -146,9 +159,9 @@ export function simulate(dataset: Dataset, input: ScenarioInput): SimulationOutp
   const warnings = [dataset.mode==='real'?'Data pemetaan nyata; muka air dan penurunan tanah adalah parameter skenario, bukan pengamatan kondisi saat ini.':'Data sintetis untuk demonstrasi; bukan peta risiko aktual suatu wilayah.', 'Model statis tidak menghitung waktu datang, aliran, gelombang, atau kegagalan tanggul.',...(dataset.qualityNotes??[])];
   if (unknown) warnings.push(`${unknown} sel NoData dapat memengaruhi konektivitas; area ini tidak dianggap kering.`);
   if (input.interventions.some(x => x.enabled)) warnings.push('Tanggul adalah penghalang ideal selebar minimal satu sel. Model tidak menilai redistribusi air atau keamanan struktur.');
-  if(input.interventions.some(item=>item.enabled&&item.kind==='levee'&&interventionCells(dataset,item).some(i=>dataset.domain[i]===2)))warnings.push('Tanggul di perairan diperbolehkan sebagai rancangan visual. Sel laut tetap menjadi sumber muka air dalam model statis ini; pemecahan gelombang, penutupan kolam laut dan pengurasan air belum dimodelkan. Jangan menyimpulkan perlindungan daratan dari penempatan tanggul laut saja.');
+  if(input.interventions.some(item=>item.enabled&&item.kind==='levee'&&interventionCells(dataset,item).some(i=>dataset.domain[i]===2)))warnings.push('Sumber muka air berasal dari batas laut luar. Tanggul laut menghalangi konektivitas hingga puncaknya terlampaui; celah di ujung tetap dapat dilalui. Kolam laut terisolasi memakai asumsi awal 0 m pada datum skenario, bukan hasil pengukuran atau simulasi pompa. Model tidak menghitung gelombang, rembesan, atau perubahan volume dinamis.');
   if (Array.from(mask).some((v, i) => v === 2 && (i % w === 0 || i % w === w - 1 || i >= n - w))) warnings.push('Genangan menyentuh batas domain nonlaut; hasil sensitif terhadap batas model.');
-  return { mask: Array.from(mask), depth: Array.from(depth), effectiveElevation: Array.from(z), barriers: Array.from(crest), exposure, warnings, metrics: {
+  return { mask: Array.from(mask), depth: Array.from(depth), effectiveElevation: Array.from(z), barriers: Array.from(crest),waterSurfaceMm:Array.from(waterSurface),flowParent:Array.from(external.parent),flowDistance:Array.from(external.distance), exposure, warnings, metrics: {
     areaInundatedM2: wet * dataset.cellSizeM ** 2, areaValidM2: valid * dataset.cellSizeM ** 2, areaUnknownM2: unknown * dataset.cellSizeM ** 2,
     exposedBuildings: dataset.assets.filter(a => a.isBuilding && exposed.has(a.id)).length,
     exposedFacilities: dataset.assets.filter(a => a.isPublicFacility && exposed.has(a.id)).length,
@@ -168,7 +181,7 @@ export async function createRun(dataset: Dataset, input: ScenarioInput): Promise
   const inputHash = await sha256({ datasetChecksum, algorithmVersion: ALGORITHM_VERSION, rasterizerVersion: RASTERIZER_VERSION, metricsVersion: METRICS_VERSION, connectivity: 4, ...canonicalInput(input) });
   const depthBuffer = new ArrayBuffer(output.depth.length * 4), view = new DataView(depthBuffer);
   output.depth.forEach((v, i) => view.setInt32(i * 4, v, true));
-  const resultChecksum = await sha256({ mask: output.mask, depthLittleEndian: Array.from(new Uint8Array(depthBuffer)), metrics: output.metrics });
+  const resultChecksum = await sha256({ mask: output.mask, depthLittleEndian: Array.from(new Uint8Array(depthBuffer)),waterSurfaceMm:output.waterSurfaceMm, metrics: output.metrics });
   return { ...output, id: crypto.randomUUID(), datasetId: dataset.id, datasetChecksum, algorithmVersion: ALGORITHM_VERSION, rasterizerVersion: RASTERIZER_VERSION, metricsVersion: METRICS_VERSION, inputHash, resultChecksum, input: structuredClone(input), createdAt: new Date().toISOString(), durationMs: Math.round((performance.now() - started) * 100) / 100, verification: 'local_unverified' };
 }
 export function assertCompatible(a: SimulationRun, b: SimulationRun): void {

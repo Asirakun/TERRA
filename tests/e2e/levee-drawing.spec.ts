@@ -2,6 +2,9 @@ import { test, expect } from '@playwright/test';
 import { clickTopPoint,PICK_ASSET } from './scene-helpers';
 
 test('2D uses the same Blender scene; two map clicks build an animated levee without moving the camera',async({page})=>{
+  // This complete drawing/cancellation/analysis round trip also captures three
+  // WebGL views; allow the same software-renderer budget as the A/B workflow.
+  test.setTimeout(240000);
   const errors:string[]=[];page.on('pageerror',error=>errors.push(error.message));
   await page.goto('/');const canvas=page.locator('canvas');
   await expect(canvas).toHaveAttribute('data-scene-ready','true',{timeout:45000});
@@ -60,10 +63,10 @@ test('source coastline suggestion relocates an overlapping legacy levee without 
   await page.goto('/');const canvas=page.locator('canvas');await expect(canvas).toHaveAttribute('data-scene-ready','true',{timeout:45000});
   await page.getByRole('button',{name:'Jeda animasi',exact:true}).click();
   await page.locator('#active-scenario').selectOption({label:'Perlindungan Pesisir'});
-  await expect(page.getByText('Jalur tanggul terlalu dekat dengan bangunan.',{exact:true})).toBeVisible();
+  await expect(page.getByRole('button',{name:'Geser tanggul ke sisi laut',exact:true})).toBeVisible();
   await page.getByRole('button',{name:'Geser tanggul ke sisi laut',exact:true}).click();
   await expect(canvas).toHaveAttribute('data-marine-levee-count','1');
-  await expect(page.getByText('Jalur tanggul terlalu dekat dengan bangunan.',{exact:true})).toHaveCount(0);
+  await expect(page.getByRole('button',{name:'Geser tanggul ke sisi laut',exact:true})).toHaveCount(0);
   await expect(page.locator('.flood-marker-legend')).toContainText('analisis belum diperbarui');
   await page.getByRole('button',{name:'Perbarui analisis',exact:false}).click();
   await expect(page.locator('.metric-value').first()).toContainText('23,67');

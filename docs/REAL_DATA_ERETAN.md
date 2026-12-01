@@ -26,6 +26,10 @@ Hasil publik: `dataset.json`, `sources.json`, `bmkg-snapshot.json`, `assembly-po
 
 ## Terrain dan lingkungan Blender
 
+Metode `connected-static-v2` memulai pasut hanya dari sel laut pada batas model. Tanggul menghalangi traversal empat tetangga di laut maupun daratan hingga muka air melampaui puncaknya; ujung yang terbuka tetap menjadi jalur masuk. Kolam laut yang terisolasi mempertahankan asumsi awal 0 m pada datum skenario, atau muka air yang lebih rendah. Asumsi ini bukan pengukuran atau simulasi pengurasan/pompa. Versi metode, muka air per sel, hash input dan hash hasil membedakan perhitungan ini dari v1. Snapshot dataset dan SHA-256 datanya tidak diganti.
+
+Animasi memakai urutan jalur hasil konektivitas dan memotong volume air dari sisi yang sudah basah ke sisi daratan. Bagian depan ditutup hingga tanah; air tidak ditumbuhkan serentak dari bawah rumah. Durasi 1,8 detik hanya presentasi visual. Mode jeda dan reduced motion langsung menampilkan hasil akhir. Hasil lama yang dibuka di workspace dihitung ulang dengan metode saat ini, tanpa memberi ulang label verifikasi cloud.
+
 Scene `assets/blender/terra_eretan_world.blend` memakai garis pantai OSM way/231992630 versi 30 dan DSM Copernicus. Tanah menggunakan vertex bersama dan normal halus, dengan spasi tampilan 10 m di area kajian dan konteks 60 m. Interpolasi, warna rumput/pasir, peralihan pantai dan dasar laut dangkal adalah desain visual, bukan pengukuran baru. Jalan disubdivisi pada kisi tampilan agar tetap menempel pada permukaan; koordinat garis sumber tidak dipindah.
 
 230 pohon/kelapa, 81 tiang listrik, dan 49 rentang kabel merupakan ilustrasi tata lingkungan. Posisi dibuat secara deterministik, menghindari footprint rumah, badan jalan dan laut terpetakan. Seluruh penempatan mencantumkan `provenance: illustrative`. Objek tersebut tidak masuk inventaris bangunan/fasilitas atau perhitungan prioritas. Data inventaris vegetasi dan jaringan listrik terukur belum tersedia.

@@ -78,6 +78,10 @@ export interface SimulationOutput {
   exposure: Exposure[];
   metrics: Metrics;
   warnings: string[];
+  // Optional for reading historic v1 reports. New runs provide these fields.
+  waterSurfaceMm?: number[];
+  flowParent?: number[];
+  flowDistance?: number[];
 }
 export interface SimulationRun extends SimulationOutput {
   id: string;

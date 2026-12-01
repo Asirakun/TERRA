@@ -35,7 +35,7 @@ test('detached offshore walls never invent flood protection in the existing stat
   const clear=simulate(data,{...baseline,waterLevelMm:3000});
   const offshore=simulate(data,{...baseline,waterLevelMm:3000,interventions:[levee([[450,60],[700,60]])]});
   assert.deepEqual(offshore.metrics,clear.metrics);assert.deepEqual(offshore.mask,clear.mask);
-  assert.ok(offshore.warnings.some(w=>w.includes('Sel laut tetap menjadi sumber')));
+  assert.ok(offshore.warnings.some(w=>w.includes('celah di ujung')));
 });
 test('marine levee foot reaches the illustrative sea bed while keeping the crest absolute',()=>{
   assert.equal(leveeBaseElevation({...fixture,bathymetryAvailable:false},fixture.elevations,[1,5],[9,5]),-2);

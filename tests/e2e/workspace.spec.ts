@@ -11,8 +11,8 @@ test('complete A/B workflow, actual PDF/CSV/JSON, reload and provenance', async 
   const errors: string[] = []; page.on('pageerror', error => errors.push(error.message));
   await page.goto('/');
   await expect(page.getByRole('heading', { name: 'Ruang eksplorasi iklim', exact: true })).toBeVisible();
-  await expect(page.locator('canvas')).toBeVisible();
   await expect(page.locator('canvas')).toHaveAttribute('data-scene-ready', 'true', { timeout: 45000 });
+  await expect(page.locator('canvas')).toBeVisible();
   await page.getByRole('button', { name: 'Jeda animasi', exact: true }).click();
   await expect(page.locator('.metric-card').first().locator('.metric-value')).toContainText('0,00');
   await page.screenshot({ path: 'test-results/overview-desktop.png', fullPage: true });
@@ -99,6 +99,10 @@ test('complete A/B workflow, actual PDF/CSV/JSON, reload and provenance', async 
 
 test('parameter change preserves snapshot, offline tab can run and export', async ({ page, context }) => {
   await page.goto('/simulation/'); await expect(page.locator('#active-scenario')).toBeVisible();
+  await expect(page.locator('canvas')).toHaveAttribute('data-scene-ready','true',{timeout:45000});
+  // Exercise worker/offline behaviour without competing with software WebGL;
+  // moving water and interrupted transitions have their own browser coverage.
+  await page.getByRole('button',{name:'Jeda animasi',exact:true}).click();
   await page.getByRole('button', { name: '2D', exact: true }).click();
   const before = await page.locator('.metric-card').first().locator('.metric-value').innerText();
   await page.getByRole('textbox', { name: 'Muka air skenario (m)', exact: true }).fill('1,50');

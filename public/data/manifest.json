@@ -3,6 +3,7 @@
   "mode": "real",
   "version": "eretan-2026.11-v1",
   "checksum": "2b7d8b997d1f5a4e0cefaf00ef838c293106d2d9295c94066aa00fa3e6e6170c",
+  "algorithmVersion": "connected-static-v2",
   "width": 32,
   "height": 24,
   "cellSizeM": 30,
@@ -43,8 +44,8 @@
     "Cakupan adalah kotak kajian 960 × 720 m, bukan seluruh batas administrasi desa."
   ],
   "baselineExpected": {
-    "inputHash": "00511336877db130591f6058abd944281fb83a6b1b706fb641d62be02f25eedf",
-    "resultChecksum": "a22409559547133cae6afac8efe9ffdaa9ef7411ae1a4b8515eed4c2a93f4839",
+    "inputHash": "45a8774619afab41976d5eaafae6428bf153dac50fac5206fb7cb69f0027a249",
+    "resultChecksum": "31c7293c9740d55a04663fcb27084b8b5fa1b8ef17fef4c1e0da436322b159d1",
     "metrics": {
       "areaInundatedM2": 0,
       "areaValidM2": 495900,
@@ -105,7 +106,7 @@
         }
       ]
     },
-    "resultChecksum": "217348c18807bc4302a00e63a00668e28a27a4584287b0c908ea86ea6d862230",
+    "resultChecksum": "150f4711650ccdaa439847b1cc2852ced83a63a7c1a415c1871a086bab4725a1",
     "metrics": {
       "areaInundatedM2": 31500,
       "areaValidM2": 495900,

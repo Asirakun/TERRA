@@ -66,7 +66,7 @@ export function worldOceanGeometry(terrain:THREE.BufferGeometry){
   for(let i=0;i<index.count;i+=3){const ids=[index.getX(i),index.getX(i+1),index.getX(i+2)];if(ids.every(j=>shore.getX(j)>0))continue;
     for(const j of ids){points.push(p.getX(j),p.getY(j),p.getZ(j));ground.push(p.getY(j));shores.push(shore.getX(j));}
   }
-  return new THREE.BufferGeometry().setAttribute('position',new THREE.Float32BufferAttribute(points,3)).setAttribute('aGround',new THREE.Float32BufferAttribute(ground,1)).setAttribute('aShore',new THREE.Float32BufferAttribute(shores,1)).setAttribute('aTop',new THREE.Float32BufferAttribute(ground.map(()=>1),1)).setAttribute('aFace',new THREE.Float32BufferAttribute(ground.map(()=>0),1));
+  return new THREE.BufferGeometry().setAttribute('position',new THREE.Float32BufferAttribute(points,3)).setAttribute('aGround',new THREE.Float32BufferAttribute(ground,1)).setAttribute('aShore',new THREE.Float32BufferAttribute(shores,1)).setAttribute('aTop',new THREE.Float32BufferAttribute(ground.map(()=>1),1)).setAttribute('aFace',new THREE.Float32BufferAttribute(ground.map(()=>0),1)).setAttribute('aSurface',new THREE.Float32BufferAttribute(ground.map(()=>0),1));
 }
 
 export function utilityWireGeometry(layout:WorldLayout,height:(x:number,y:number)=>number,width:number,depth:number){

@@ -46,15 +46,15 @@ function interval(polygon: Point[], axis: 0|1, boundary: number): [number,number
  * unchanged. Split barrier cells at the actual sloping levee face, then admit
  * only patches connected to already wet cells through a shared open edge.
  */
-export function leveeWaterContacts(dataset: Dataset, mask: number[], elevations: number[], interventions: Intervention[], waterLevelMm: number): WaterContactPatch[] {
+export function leveeWaterContacts(dataset: Dataset, mask: number[], elevations: number[], interventions: Intervention[], waterLevelMm: number,surfaces?:number[]): WaterContactPatch[] {
   const size=dataset.cellSizeM,waterM=waterLevelMm/1000,segmentsByCell=new Map<number,Segment[]>();
-  const wet=(i:number)=>i>=0&&i<mask.length&&(dataset.domain[i]===2||(dataset.domain[i]===1&&mask[i]===2));
+  const wet=(i:number)=>i>=0&&i<mask.length&&(dataset.domain[i]===2||(dataset.domain[i]===1&&mask[i]===2))&&(!surfaces||surfaces[i]>=waterLevelMm);
   for(const item of interventions){
     if(!item.enabled||item.kind!=='levee'||item.heightMm<waterLevelMm)continue;
     for(let j=1;j<item.coordinates.length;j++){
       const a=item.coordinates[j-1],b=item.coordinates[j];
       for(const cell of interventionCells(dataset,{...item,coordinates:[a,b]})){
-        if(wet(cell)||dataset.domain[cell]!==1||elevations[cell]>=waterLevelMm)continue;
+        if(wet(cell)||![1,2].includes(dataset.domain[cell])||groundAt(dataset,elevations,[(cell%dataset.width+.5)*size,(Math.floor(cell/dataset.width)+.5)*size])*1000>=waterLevelMm)continue;
         const list=segmentsByCell.get(cell)??[];list.push({a,b,crest:item.heightMm/1000});segmentsByCell.set(cell,list);
       }
     }
@@ -72,7 +72,7 @@ export function leveeWaterContacts(dataset: Dataset, mask: number[], elevations:
       regions=regions.flatMap(poly=>[clip(poly,nx,ny,center-halfWidth,false),clip(poly,nx,ny,center+halfWidth,true)]).filter(poly=>poly.length>=3&&area(poly)>EPS);
     }
     const indexes:number[]=[];
-    for(const polygon of regions){indexes.push(nodes.length);nodes.push({cell,polygon,groundM:elevations[cell]/1000,reached:false});}
+    for(const polygon of regions){indexes.push(nodes.length);nodes.push({cell,polygon,groundM:groundAt(dataset,elevations,[x+size/2,y+size/2]),reached:false});}
     byCell.set(cell,indexes);
   }
   const queue:number[]=[];

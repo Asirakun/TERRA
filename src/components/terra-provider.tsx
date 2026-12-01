@@ -185,7 +185,7 @@ export function TerraProvider({ children }: { children: ReactNode }) {
     if (!draft) return;
     setUndoStack(s => [...s.slice(-19), structuredClone(draft.input.interventions)]); setRedoStack([]); updateInput({ interventions: next });
   }, [draft, updateInput]);
-  const addIntervention = useCallback((item: Intervention) => { if (!draft) return; validateIntervention(DEMO, item); validate(DEMO, { ...draft.input, interventions: [...draft.input.interventions, item] }); if(item.enabled)setLayers(current=>({...current,interventions:true})); changeInterventions([...draft.input.interventions, item]); notify('Intervensi ditambahkan. Perbarui analisis untuk menyimpan hasil perhitungannya.'); }, [draft, changeInterventions, notify]);
+  const addIntervention = useCallback((item: Intervention) => { if (!draft) return; validateIntervention(DEMO, item); validate(DEMO, { ...draft.input, interventions: [...draft.input.interventions, item] }); if(item.enabled)setLayers(current=>({...current,interventions:true})); changeInterventions([...draft.input.interventions, item]); }, [draft, changeInterventions, notify]);
   const undo = useCallback(() => { if (!draft || !undoStack.length) return; setRedoStack(s => [...s, structuredClone(draft.input.interventions)]); updateInput({ interventions: undoStack[undoStack.length - 1] }); setUndoStack(s => s.slice(0, -1)); }, [draft, undoStack, updateInput]);
   const redo = useCallback(() => { if (!draft || !redoStack.length) return; setUndoStack(s => [...s, structuredClone(draft.input.interventions)]); updateInput({ interventions: redoStack[redoStack.length - 1] }); setRedoStack(s => s.slice(0, -1)); }, [draft, redoStack, updateInput]);
   const importScenario = useCallback((text: string) => {
@@ -230,7 +230,7 @@ export function TerraProvider({ children }: { children: ReactNode }) {
     soundEnabled, toggleSound, motionEnabled, toggleMotion: () => setMotionEnabled(value => !value),
     setLayer: (key, value) => setLayers(s => ({ ...s, [key]: value })), mode, setMode, selectedAsset, setSelectedAsset, modal, setModal, toast, notify, dismissToast: () => setToast(null), user, signOut, saveCloud, loadCloud,
     updateInput, rename: name => setDraft(s => s ? { ...s, name } : s), runSimulation, cancelSimulation, selectScenario, duplicate, saveScenario, removeScenario, addIntervention,
-    editIntervention: item => { if (!draft) return; validateIntervention(DEMO, item); changeInterventions(draft.input.interventions.map(i => i.id === item.id ? item : i)); notify('Intervensi diperbarui. Perbarui analisis untuk menerapkan hasilnya ke laporan.'); },
+    editIntervention: item => { if (!draft) return; validateIntervention(DEMO, item); changeInterventions(draft.input.interventions.map(i => i.id === item.id ? item : i)); },
     removeIntervention: id => draft && changeInterventions(draft.input.interventions.filter(x => x.id !== id)),
     toggleIntervention: id => draft && changeInterventions(draft.input.interventions.map(x => x.id === id ? { ...x, enabled: !x.enabled } : x)),
     undo, redo, canUndo: !!undoStack.length, canRedo: !!redoStack.length, importScenario,

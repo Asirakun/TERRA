@@ -1,6 +1,6 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import type { Scenario, SimulationRun } from './types';
-import { createRun } from './simulation/engine';
+import { createRun,ALGORITHM_VERSION } from './simulation/engine';
 import { ACTIVE_DATASET as DEMO } from './dataset';
 const url = process.env.NEXT_PUBLIC_SUPABASE_URL?.trim();
 const key = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY?.trim() || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY?.trim();
@@ -33,5 +33,8 @@ export async function loadCloudScenarios(): Promise<Scenario[]> {
   const supabase = cloudClient(); if (!supabase) throw new Error('Cloud belum tersedia.');
   const { data, error } = await supabase.rpc('load_region_scenarios',{p_dataset_version_id:DEMO.id});
   if (error || !Array.isArray(data) || data.length > 50) throw new Error('Skenario akun belum dapat dimuat.');
-  return data as Scenario[];
+  return Promise.all((data as Scenario[]).map(async scenario=>{
+    if(!scenario.run||scenario.run.algorithmVersion===ALGORITHM_VERSION)return scenario;
+    return{...scenario,run:{...await createRun(DEMO,scenario.input),id:scenario.run.id,createdAt:scenario.run.createdAt}};
+  }));
 }
